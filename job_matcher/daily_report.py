@@ -19,6 +19,7 @@ from .daily_cache import CachedReads, CachedReadBlocked
 from .runtime_files import atomic_json
 from .liepin_details import read_details
 from .liepin_reader import LiepinReader
+from .source_attempts import annotate_attempts, save_summary
 from .greetings import validate_complete_greeting
 from .job_detail import fetch_job_detail, extract_platform_update_date
 from .job_safety import clean_job_text, evaluate_eligibility, extract_deadline, posting_status, stale_update_reason
@@ -396,10 +397,17 @@ def collect_report_jobs(resume_path: Path | None = None, address: str | None = N
             detailed.append((job, fetched['text']))
         missing = sum(not job.get('jobDetailUrl') for job in candidates)
         failed = batch.failures + batch.skipped + missing
+        reason = f'候选{len(candidates)}，正文成功{len(detailed)}，失败{batch.failures}，未读取{batch.skipped}，缺少链接{missing}；{batch.reason}'
+        save_summary(cache.path.with_name('liepin-collection-summary.json'),
+                     {'complete':len(detailed), 'failures':batch.failures, 'missing_urls':missing,
+                      'not_read':batch.skipped, 'stopped':any(event.get('stop_source') for event in events),
+                      'summary':reason})
         record_source_validation('liepin', run_date, {'passed': bool(detailed) and not failed,
             'detail_success':len(detailed), 'detail_total':len(candidates), 'result_count':len(candidates),
             'error':f'候选{len(candidates)}，正文成功{len(detailed)}，失败{batch.failures}，未读取{batch.skipped}，缺少链接{missing}；{batch.reason}' if failed or not detailed else ''})
     except (LiepinCliError, RuntimeError, OSError, ValueError) as exc:
+        save_summary(Path('data/collection-cache') / run_date / 'liepin-collection-summary.json',
+                     {'collection_error':True, 'summary':f'猎聘采集未完成：{type(exc).__name__}: {exc}'})
         record_source_validation('liepin', run_date, {'passed':False, 'error':f'猎聘采集未完成：{type(exc).__name__}: {exc}'})
     results = [
         item for item in (_score(job, detail, resume_text, report_date_value, profile) for job, detail in detailed)
@@ -599,6 +607,7 @@ def render_report(
     ]
     if source_health_override is not None: source_health=source_health_override
     source_labels = {"liepin": "猎聘", "zhilian": "智联招聘"}
+    source_health = annotate_attempts(report_date, source_health)
     output_path.write_text(
         env.get_template("daily_report.html").render(
             generated_at=datetime.now().strftime("%Y-%m-%d %H:%M"), report_date=report_date,

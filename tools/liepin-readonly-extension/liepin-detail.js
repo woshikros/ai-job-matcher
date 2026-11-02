@@ -1,19 +1,31 @@
 // Normal page navigation only. No cookies, platform API calls or chat actions.
-function waitForTabComplete(tabId, timeoutMs = 15000, settleMs = 500) {
-  let cancel = () => {};
-  const pending = new Promise((resolve, reject) => {
-    const cleanup = () => { clearTimeout(timer); chrome.tabs.onUpdated.removeListener(listener); };
-    const timer = setTimeout(() => { cleanup(); reject(new Error('Liepin page navigation timed out')); }, timeoutMs);
-    function listener(id, info) {
-      if (id === tabId && info.status === 'complete') { cleanup(); setTimeout(resolve, settleMs); }
+async function waitForJobDetail(tabId, target, reader, platform, timeoutMs, previousUrl) {
+  const deadline = Date.now() + timeoutMs;
+  let last;
+  while (Date.now() < deadline) {
+    const tab = await chrome.tabs.get(tabId);
+    const current = new URL(tab.url || 'about:blank');
+    const previousDocument = current.href === previousUrl && current.pathname !== target.pathname;
+    if (!previousDocument && current.href !== 'about:blank' && (!tab.pendingUrl || tab.pendingUrl === tab.url)) {
+      if (current.origin !== target.origin || current.pathname !== target.pathname) {
+        return {url:current.href, description:'', login_required:/login|passport|\/web\/user\//i.test(current.host + current.pathname),
+          security_check:/verify|captcha|security/i.test(current.pathname), evidence:'目标页发生跳转', tab_id:tabId};
+      }
+      const results = await chrome.scripting.executeScript({target:{tabId}, func:reader, args:[target.origin + target.pathname]});
+      const value = results[0]?.result;
+      if (value?.url && new URL(value.url).origin + new URL(value.url).pathname === target.origin + target.pathname) {
+        last = {...value, tab_id:tabId};
+        if (last.security_check || last.environment_risk || last.login_required || last.description?.trim().length >= 80) return last;
+      }
     }
-    cancel = () => { cleanup(); resolve(); };
-    chrome.tabs.onUpdated.addListener(listener);
-  });
-  pending.cancel = () => cancel();
-  return pending;
+    await new Promise(resolve => setTimeout(resolve, 250));
+  }
+  if (last) return last;
+  throw new Error(platform + '详情页未就绪：尚未确认目标岗位，标签 ' + tabId);
 }
-function readLiepinDetail() {
+
+function readLiepinDetail(expected) {
+  if (location.origin + location.pathname !== expected) return {url:location.href};
   const text = document.body?.innerText || '';
   return {
     url: location.href, title: document.title || '',
@@ -39,25 +51,10 @@ async function extractLiepinDetail(url) {
   });
   if (!anchor) throw new Error('请先在Chrome中打开并登录猎聘，详情备用读取需要正常猎聘页面');
   const tab = await chrome.tabs.create({url:'about:blank', active:false, windowId:anchor.windowId});
-  let loaded;
   try {
-    loaded = waitForTabComplete(tab.id, 15000, 500);
     await chrome.tabs.update(tab.id, {url, active:false});
-    await loaded;
-    for (let attempt=0; attempt<8; attempt++) {
-      const current = await chrome.tabs.get(tab.id);
-      const actual = new URL(current.url || 'about:blank');
-      if (actual.origin !== target.origin || actual.pathname !== target.pathname) {
-        return {url:current.url, description:'', login_required:/login|passport/.test(current.url || ''),
-          security_check:/verify|captcha|security/.test(current.url || '')};
-      }
-      const results = await chrome.scripting.executeScript({target:{tabId:tab.id}, func:readLiepinDetail});
-      const result = results[0]?.result || {};
-      if (result.security_check || result.login_required || result.description?.length >=80 || attempt===7) return result;
-      await new Promise(resolve => setTimeout(resolve, 500));
-    }
+    return await waitForJobDetail(tab.id, target, readLiepinDetail, '猎聘', 18000);
   } finally {
-    if (loaded?.cancel) loaded.cancel();
     try { await chrome.tabs.remove(tab.id); } catch (_) {}
   }
 }

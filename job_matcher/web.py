@@ -17,6 +17,7 @@ from .cli_client import LiepinCliError, search_jobs
 from .backup import export_backup, parse_backup, restore_backup
 from .conversation_center import ConversationSyncError, sync_liepin_history, sync_liepin_overview
 from .daily_report import is_priority_job, recommendation_threshold
+from .source_attempts import annotate_attempts
 from .greetings import generate_headhunter_greeting, generate_local_greeting
 from .recruiting import RECRUITER_TYPES
 from .resume import ResumeReadError, extract_resume_text
@@ -92,6 +93,7 @@ def dashboard(
         if not any(item.get("source") == "liepin" for item in source_health):
             source_health.insert(0, {**get_source_health("liepin"), "label": "猎聘"})
         source_health.append(current_zhilian)
+    source_health = annotate_attempts(report_date, source_health)
     return templates.TemplateResponse(
         request,
         "daily_report.html",

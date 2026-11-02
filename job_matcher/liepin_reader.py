@@ -18,7 +18,7 @@ def fetch_browser_detail(url: str) -> JobDetail:
     if data.get('security_check') or data.get('environment_risk'):
         raise JobDetailError('DETAIL_ACCESS_CHECK', '猎聘页面提示验证或访问异常，请在官方页面处理', stop_source=True)
     if data.get('login_required'):
-        raise JobDetailError('DETAIL_LOGIN_REQUIRED', '请在Chrome中登录猎聘', stop_source=True)
+        raise JobDetailError('DETAIL_LOGIN_REQUIRED', f"猎聘网页要求登录（标签 {data.get('tab_id','未知')}），请核对Chrome配置；CLI授权单独检查", stop_source=True)
     actual = urlsplit(str(data.get('url') or ''))
     if (actual.scheme, actual.hostname, actual.path) != (expected.scheme, expected.hostname, expected.path):
         raise JobDetailError('DETAIL_BROWSER_REDIRECT', '正常浏览器仍未到达原岗位，已停止读取', stop_source=True)

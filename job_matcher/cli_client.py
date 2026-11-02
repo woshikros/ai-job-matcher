@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
@@ -21,13 +23,17 @@ def search_jobs(filters: dict[str, Any]) -> list[dict[str, Any]]:
         input_path.write_text(json.dumps(payload, ensure_ascii=False), encoding="utf-8")
         command = [_cli_executable(), "job", "search", "--input", str(input_path), "--output", "json"]
         try:
-            completed = subprocess.run(command, capture_output=True, timeout=45)
+            completed = subprocess.run(command, capture_output=True, timeout=45,
+                                       stdin=subprocess.DEVNULL,
+                                       creationflags=subprocess.CREATE_NO_WINDOW if os.name == 'nt' else 0)
         except FileNotFoundError as exc:
             raise LiepinCliError("没有找到 liepin-cli。请先按 README 安装猎聘官方 CLI。") from exc
         except subprocess.TimeoutExpired as exc:
             raise LiepinCliError("猎聘查询超时，请稍后重试。") from exc
     if completed.returncode != 0:
         detail = _decode(completed.stderr or completed.stdout).strip()
+        if re.search(r'\b401\b|AuthorizationError', detail, re.I):
+            raise LiepinCliError("猎聘CLI授权未通过，请核对CLI授权；Chrome网页状态由详情阶段单独检查")
         raise LiepinCliError(f"猎聘 CLI 查询失败：{detail[-500:]}")
     try:
         data = json.loads(_decode(completed.stdout))

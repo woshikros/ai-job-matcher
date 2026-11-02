@@ -33,7 +33,8 @@ def read_details(jobs: list, read: Callable, *, on_result: Callable | None = Non
             if reason not in reasons and len(reasons) < 3:
                 reasons.append(reason)
             stopped = stopped or bool(getattr(exc, 'stop_source', False)) or consecutive_failures >= 3
-            event.update(ok=False, code=str(getattr(exc, 'code', type(exc).__name__)), reason=reason)
+            event.update(ok=False, code=str(getattr(exc, 'code', type(exc).__name__)), reason=reason,
+                         stop_source=bool(getattr(exc,'stop_source',False)))
         else:
             consecutive_failures = 0
             result.completed.append((job, value))

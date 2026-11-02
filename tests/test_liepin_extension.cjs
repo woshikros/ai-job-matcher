@@ -34,6 +34,15 @@ test('reject arbitrary links before opening a tab',async()=>{
   await assert.rejects(ctx.extractLiepinDetail('https://www.liepin.com/chat'));
   assert.equal(operations.length,0);
 });
+test('a stale document with long text is discarded until the requested job appears',async()=>{
+  const {ctx,url}=setup();
+  let count=0;
+  ctx.chrome.scripting.executeScript=async()=>[{result:{url:++count===1?'https://www.liepin.com/job/999.shtml':url,
+    description:(count===1?'错误正文':'正确正文').repeat(30)}}];
+  const result=await ctx.extractLiepinDetail(url);
+  assert.equal(count,2);
+  assert.ok(result.description.startsWith('正确正文'));
+});
 test('verification text is not accepted as JD',async()=>{
   const {ctx,url}=setup('职位说明。'.repeat(30),'请完成安全验证');
   const result=await ctx.extractLiepinDetail(url);
