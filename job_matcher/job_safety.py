@@ -91,7 +91,8 @@ def _mandatory_clauses(detail: str) -> str:
             optional = False
         if optional:
             continue
-        for clause in re.split(r"[。；;，,]", line):
+        # A waived requirement must not swallow a separate mandatory condition.
+        for clause in re.split(r"[。；;，,]|但是|不过|然而|但", line):
             if not re.search(r"优先|加分|非必[须需]|无需|不要求|不需要", clause):
                 clauses.append(clause)
     return "\n".join(clauses)
@@ -109,11 +110,13 @@ def has_term(text: str, term: str) -> bool:
 
 
 def detail_content_issue(detail: str) -> str:
-    role = role_content(unicodedata.normalize('NFKC', str(detail or '')))
-    if len(str(detail or '').strip()) < 80:
+    text = unicodedata.normalize('NFKC', str(detail or ''))
+    text = re.split(r'(?m)^\s*(?:精选职位|推荐职位|猜你喜欢|更多职位|看过该职位)[^\n]*', text, maxsplit=1)[0]
+    role = role_content(text)
+    if len(role) < 80:
         return '岗位详情正文不足80字'
     substance = re.search(r'岗位职责|工作职责|职位描述|任职要求|岗位要求|任职资格|职位要求|关键能力要求|工作内容|职责描述|你将负责|负责(?!人)|(?:具备|掌握|熟悉).{0,20}(?:经验|能力|技术)', role)
-    if (len(detail) >= 200 or re.search(r'精选职位|推荐职位|猜你喜欢|更多职位|看过该职位', detail)) and not substance:
+    if not substance:
         return '岗位详情缺少明确职责或任职要求，可能仅为推荐职位列表，无法可靠精读'
     return ''
 
@@ -376,7 +379,7 @@ def evaluate_eligibility(
                 flags.append(f"AI相关经验要求{ai_required}年以上，简历仅有约{candidate_ai}年明确证据；仅作谨慎提示，不单独排除")
         product_required = _required_years(mandatory, _PRODUCT_TERMS)
         if product_required and not re.search(r"产品经理|产品负责人|产品总监|产品甲方", resume_text, re.I):
-            flags.append(f"明确要求{product_required}年以上正式产品经验，简历缺少对应职位证据")
+            flags.append(f"明确要求{product_required}年以上产品经验，现有材料不足以确认累计产品职责年限")
         cloud_required = _required_years(mandatory, r'(?:云计算|公有云)')
         cloud_evidence = _required_years(resume_text, r'(?:云计算|公有云)')
         if cloud_required and (cloud_evidence is None or cloud_evidence < cloud_required):
@@ -385,7 +388,7 @@ def evaluate_eligibility(
         software_evidence = _engineering_background(resume_text)
         if software_required and not software_evidence:
             failures.append(f"明确要求{software_required}年以上软件研发经验，简历没有对应职位证据")
-        if re.search(r"全栈(?:工程|开发)能力|独立(?:完成|负责).{0,18}(?:前后端|生产系统|核心代码)", detail, re.I) and not software_evidence:
+        if re.search(r"全栈(?:工程|开发)能力|独立(?:完成|负责).{0,18}(?:前后端|生产系统|核心代码)", mandatory, re.I) and not software_evidence:
             failures.append("明确要求全栈或生产级软件工程能力，简历没有对应证据")
         technical_engineering_signals = (
             bool(re.search(r"模型训练|模型微调|训练调参|特征工程|强化学习", detail, re.I)),

@@ -6,13 +6,13 @@ from pathlib import Path
 from unittest.mock import patch
 
 from test_daily_report import make_job
-from job_matcher import daily_report as report
+from job_matcher import daily_report as report, storage
 from job_matcher.cli_client import LiepinCliError
 
 
 class ReleaseRegressions(unittest.TestCase):
     def test_render_preserves_failed_source_in_html_and_history(self):
-        with tempfile.TemporaryDirectory() as tmp, patch.object(report, 'get_source_health', side_effect=lambda source: {'source':source, 'status':'failed', 'enabled':False, 'error':'sample source unavailable'}), patch.object(report, 'save_daily_report') as save:
+        with tempfile.TemporaryDirectory() as tmp, patch.object(report, 'get_source_health', side_effect=lambda source: {'source':source, 'status':'failed', 'enabled':False, 'error':'sample source unavailable'}), patch.object(storage, 'save_daily_report', side_effect=lambda *args, **kwargs: kwargs['artifact_writer']()) as save, patch.object(storage, 'DATA_DIR', Path(tmp) / 'data'), patch.object(storage, 'DB_PATH', Path(tmp) / 'data' / 'test.db'):
             output = Path(tmp) / 'report.html'
             report.render_report([], {}, output, '2020-01-02')
             states = save.call_args.args[3]

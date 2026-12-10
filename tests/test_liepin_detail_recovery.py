@@ -59,6 +59,17 @@ class LiepinDetailRecoveryTests(unittest.TestCase):
                 self.assertTrue(error.exception.stop_source)
                 self.assertNotIn('private data', str(error.exception))
 
+    def test_only_a_displayed_pause_notice_counts_as_unavailable(self):
+        notice = '<div class="apply-stop-title">该职位已暂停招聘</div>'
+        for body, expected in ((notice, 'DETAIL_UNAVAILABLE'),
+                               (f'<script>{notice}</script>', 'DETAIL_INCOMPLETE')):
+            with self.subTest(expected=expected), patch.object(job_detail.urllib.request, 'urlopen',
+                    return_value=Response(body, self.url)):
+                with self.assertRaises(job_detail.JobDetailError) as error:
+                    job_detail.fetch_job_detail(self.url)
+                self.assertEqual(error.exception.code, expected)
+                self.assertFalse(error.exception.stop_source)
+
     def test_transit_failure_stops_before_other_119_jobs(self):
         from job_matcher.liepin_details import read_details
         calls = []

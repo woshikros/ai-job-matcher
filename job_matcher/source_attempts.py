@@ -15,7 +15,7 @@ def read_record(path):
 def outcome(summary):
     if summary.get("stopped") or summary.get("not_read") or summary.get("collection_error"):
         return "中断"
-    return "完成，有单岗缺失" if summary.get("failures") or summary.get("missing_urls") else "完成"
+    return "完成，有单岗缺失" if summary.get("failures") or summary.get("missing_urls") or summary.get("unavailable") else "完成"
 
 
 def save_summary(path, summary):
@@ -28,7 +28,13 @@ def save_summary(path, summary):
 def annotate_attempts(day, rows):
     if not day:
         return rows
-    summary = read_record(Path("data/collection-cache") / day / "liepin-collection-summary.json")
-    return [{**row, "first_attempt":summary.get("first_attempt", {}),
-             "outcome":outcome(summary), "summary":summary.get("summary","")}
-            if row.get("source") == "liepin" and summary else dict(row) for row in rows]
+    folder = Path("data/collection-cache") / day
+    annotated = []
+    for row in rows:
+        source = row.get("source")
+        summary = read_record(folder / f"{source}-collection-summary.json") if source in {"liepin", "zhilian"} else {}
+        if summary:
+            row = {**row, "first_attempt": summary.get("first_attempt", {}),
+                   "outcome": outcome(summary), "summary": summary.get("summary", "")}
+        annotated.append(dict(row))
+    return annotated

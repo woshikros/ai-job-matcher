@@ -162,5 +162,11 @@ def fetch_job_detail(url: str, timeout: int = 25) -> JobDetail:
     if len(detail) < 80:
         if re.search(r"安全验证|访问过于频繁|人机验证", raw):
             raise JobDetailError("DETAIL_ACCESS_CHECK", "猎聘要求安全验证；请在官方页面处理", stop_source=True)
+        visible = re.sub(r'<(script|style|noscript)\b[^>]*>.*?</\1\s*>', '', raw, flags=re.I | re.S)
+        notice = re.search(r'''<[^>]+\bclass\s*=\s*["'][^"']*\bapply-stop-title\b[^"']*["'][^>]*>(.*?)</''',
+                           visible, flags=re.I | re.S)
+        notice_text = html.unescape(re.sub(r'<[^>]*>', '', notice[1])) if notice else ''
+        if re.search(r'职位已(?:暂停招聘|停止招聘|过期|下线|下架|关闭|删除)', notice_text):
+            raise JobDetailError('DETAIL_UNAVAILABLE', '官方页面显示岗位已暂停招聘或下架；跳过该岗位')
         raise JobDetailError("DETAIL_INCOMPLETE", "岗位正文缺失或不足80字，可能下架或页面结构变化")
     return JobDetail(text=detail, title=title, published_at=extract_platform_update_date(raw))

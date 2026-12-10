@@ -8,6 +8,7 @@ from typing import Any, Callable
 class DetailReads:
     completed: list[tuple[Any, Any]] = field(default_factory=list)
     failures: int = 0
+    unavailable: int = 0
     skipped: int = 0
     reason: str = ""
 
@@ -27,6 +28,13 @@ def read_details(jobs: list, read: Callable, *, on_result: Callable | None = Non
         try:
             value = read(job)
         except (RuntimeError, OSError, ValueError) as exc:
+            if getattr(exc, 'code', '') == 'DETAIL_UNAVAILABLE':
+                result.unavailable += 1
+                consecutive_failures = 0
+                event.update(ok=False, code='DETAIL_UNAVAILABLE', reason=str(exc)[:240],
+                             seconds=round(time.monotonic()-started, 3))
+                if on_result: on_result(event)
+                return
             result.failures += 1
             consecutive_failures += 1
             reason = str(exc)[:240]
@@ -34,7 +42,7 @@ def read_details(jobs: list, read: Callable, *, on_result: Callable | None = Non
                 reasons.append(reason)
             stopped = stopped or bool(getattr(exc, 'stop_source', False)) or consecutive_failures >= 3
             event.update(ok=False, code=str(getattr(exc, 'code', type(exc).__name__)), reason=reason,
-                         stop_source=bool(getattr(exc,'stop_source',False)))
+                         stop_source=bool(getattr(exc, 'stop_source', False)))
         else:
             consecutive_failures = 0
             result.completed.append((job, value))

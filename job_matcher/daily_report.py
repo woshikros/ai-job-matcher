@@ -16,13 +16,14 @@ from .branding import get_source_logos
 from .candidate_profile import get_candidate_profile, profile_facts, profile_is_complete, profile_queries
 from .cli_client import search_jobs, LiepinCliError
 from .daily_cache import CachedReads, CachedReadBlocked
-from .runtime_files import atomic_json
+from .runtime_files import atomic_json, process_lock
 from .liepin_details import read_details
+from .publication import publish
 from .liepin_reader import LiepinReader
 from .source_attempts import annotate_attempts, save_summary
 from .greetings import validate_complete_greeting
 from .job_detail import fetch_job_detail, extract_platform_update_date
-from .job_safety import clean_job_text, evaluate_eligibility, extract_deadline, posting_status, stale_update_reason
+from .job_safety import clean_job_text, detail_content_issue, evaluate_eligibility, extract_deadline, posting_status, stale_update_reason
 from .profile_config import load_candidate_profile
 from .resume import extract_resume_text
 from .recruiting import classify_recruiter
@@ -30,7 +31,7 @@ from .providers import normalise_provider_job
 from .scoring import score_job
 from .salary import DEFAULT_SALARY_UPPER_FLOOR, salary_meets_upper_floor
 from .skill_gaps import build_skill_observations
-from .storage import get_application_statistics, get_excluded_identities, get_setting, get_source_health, record_source_validation, save_daily_report, save_setting, save_skill_observations
+from .storage import get_application_statistics, get_excluded_identities, get_setting, get_source_health, record_source_validation, save_setting, save_skill_observations
 from .zhilian_client import ZhilianReadError, fetch_zhilian_detail, search_zhilian_jobs
 
 
@@ -41,6 +42,7 @@ DEFAULT_QUERIES = (
 
 DEFAULT_PRIORITY_THRESHOLD = 82
 DEFAULT_CONSIDER_THRESHOLD = 75
+LIEPIN_DAILY_DETAIL_LIMIT = 60
 
 STRENGTHS = {
     "客户需求洞察": ("需求分析", "需求挖掘", "业务痛点", "客户需求", "场景调研"),
@@ -366,6 +368,27 @@ def select_jobs(
     return selected + excluded
 
 
+def liepin_daily_detail_selection(candidates: list[dict[str, Any]], cache: CachedReads) -> list[dict[str, Any]]:
+    """Keep one fixed list of distinct detail IDs per day, including failures."""
+    path = cache.path.with_name("liepin-detail-selection.json")
+    with process_lock(path.with_suffix(".lock")):
+        if path.exists():
+            saved = json.loads(path.read_text(encoding="utf-8"))
+            jobs = saved.get("candidates") if isinstance(saved, dict) else None
+            if (not isinstance(jobs, list) or len(jobs) > LIEPIN_DAILY_DETAIL_LIMIT
+                    or any(not isinstance(job, dict) or not job.get("jobId") for job in jobs)
+                    or len({str(job["jobId"]) for job in jobs}) != len(jobs)):
+                raise ValueError("猎聘当日详情清单无效，停止读取，不重新分配名额")
+            return jobs
+        unique = {}
+        for job in candidates:
+            if job.get("jobId"):
+                unique.setdefault(str(job["jobId"]), job)
+        jobs = list(unique.values())[:LIEPIN_DAILY_DETAIL_LIMIT]
+        atomic_json(path, {"limit": LIEPIN_DAILY_DETAIL_LIMIT, "candidates": jobs})
+        return jobs
+
+
 def collect_report_jobs(resume_path: Path | None = None, address: str | None = None, pages: int = 2, report_date_value: date | None = None) -> list[ReportJob]:
     profile = get_candidate_profile()
     if resume_path:
@@ -379,7 +402,16 @@ def collect_report_jobs(resume_path: Path | None = None, address: str | None = N
     run_date = (report_date_value or date.today()).isoformat()
     try:
         cache = CachedReads(Path('data/collection-cache') / run_date / 'liepin.json')
-        candidates = [job for job in collect_liepin_candidates(addresses, queries, pages, salary_floor, cache) if str(job.get('jobId', '')) not in excluded_ids][:120]
+        available = [
+            job for job in collect_liepin_candidates(addresses, queries, pages, salary_floor, cache)
+            if str(job.get("jobId", "")) not in excluded_ids
+        ]
+        candidates = liepin_daily_detail_selection(available, cache)
+        eligible_ids = {str(job["jobId"]) for job in available}
+        selected_ids = {str(job["jobId"]) for job in candidates}
+        # An item dismissed since the plan was frozen does not free a slot.
+        candidates = [job for job in candidates if str(job["jobId"]) not in excluded_ids]
+        budget_excluded = len(eligible_ids - selected_ids)
         reader = LiepinReader(fetch_job_detail)
         events = []
         def record_event(event):
@@ -397,10 +429,16 @@ def collect_report_jobs(resume_path: Path | None = None, address: str | None = N
             detailed.append((job, fetched['text']))
         missing = sum(not job.get('jobDetailUrl') for job in candidates)
         failed = batch.failures + batch.skipped + missing
-        reason = f'候选{len(candidates)}，正文成功{len(detailed)}，失败{batch.failures}，未读取{batch.skipped}，缺少链接{missing}；{batch.reason}'
+        reason = (f"固定详情名单{len(selected_ids)}，本轮处理{len(events)}，有效正文{len(detailed)}，"
+                  f"暂停或下架{batch.unavailable}，失败{batch.failures}，中断后未读{batch.skipped}，"
+                  f"缺少链接{missing}，预算外未读{budget_excluded}")
+        if batch.reason:
+            reason += f"；原因：{batch.reason}"
         save_summary(cache.path.with_name('liepin-collection-summary.json'),
-                     {'complete':len(detailed), 'failures':batch.failures, 'missing_urls':missing,
-                      'not_read':batch.skipped, 'stopped':any(event.get('stop_source') for event in events),
+                     {'candidates':len(selected_ids), 'detail_daily_limit':LIEPIN_DAILY_DETAIL_LIMIT,
+                      'processed':len(events), 'complete':len(detailed), 'unavailable':batch.unavailable,
+                      'failures':batch.failures, 'missing_urls':missing, 'budget_excluded':budget_excluded,
+                      'not_read':batch.skipped, 'stopped':bool(batch.skipped or any(event.get('stop_source') for event in events)),
                       'summary':reason})
         record_source_validation('liepin', run_date, {'passed': bool(detailed) and not failed,
             'detail_success':len(detailed), 'detail_total':len(candidates), 'result_count':len(candidates),
@@ -418,6 +456,8 @@ def collect_report_jobs(resume_path: Path | None = None, address: str | None = N
         zhilian_ids, zhilian_fingerprints = get_excluded_identities("zhilian")
         zhilian_candidates: dict[str, dict[str, Any]] = {}
         zhilian_cache=CachedReads(Path("data/collection-cache")/run_date/"zhilian.json")
+        detail_total = detail_success = cached_after_stop = 0
+        processed_ids: set[str] = set()
         try:
             for city in addresses:
                 for query in queries:
@@ -427,10 +467,9 @@ def collect_report_jobs(resume_path: Path | None = None, address: str | None = N
                             if job["jobId"] not in zhilian_ids and salary_meets_upper_floor(job.get("salary"), salary_floor): zhilian_candidates[job["jobId"]] = job
             if not zhilian_candidates:
                 raise ZhilianReadError("智联正式采集没有符合基础条件的岗位", "EMPTY_RESULTS")
-            detail_total = 0
-            detail_success = 0
             for job in sorted(zhilian_candidates.values(), key=_metadata_score, reverse=True)[:60]:
                 detail_total += 1
+                processed_ids.add(job['jobId'])
                 try:
                     detail = str(job.get("embeddedDetail") or "")
                     if len(detail) < 80:
@@ -445,11 +484,30 @@ def collect_report_jobs(resume_path: Path | None = None, address: str | None = N
             if detail_success < min(4, detail_total):
                 raise ZhilianReadError("智联正式采集的完整JD读取成功率不足", "JOB_DETAIL_INCOMPLETE")
         except (ZhilianReadError, CachedReadBlocked) as exc:
-            record_source_validation("zhilian", (report_date_value or date.today()).isoformat(), {
-                "passed": False, "error": f"正式采集失败：{getattr(exc,'code','DAILY_READ_BLOCKED')}: {exc}",
+            for job in sorted(zhilian_candidates.values(), key=_metadata_score, reverse=True)[:60]:
+                detail = str(job.get("embeddedDetail") or "")
+                if job["jobId"] in processed_ids or detail_content_issue(detail):
+                    continue
+                detail_total += 1
+                item = _score(job, detail, resume_text, report_date_value, profile)
+                if item.fingerprint not in zhilian_fingerprints:
+                    results.append(item)
+                    cached_after_stop += 1
+            error = f"正式采集失败：{getattr(exc,'code','DAILY_READ_BLOCKED')}: {exc}"
+            record_source_validation("zhilian", run_date, {
+                "passed": False, "error": error,
                 "search_count": len(queries) * len(addresses), "result_count": len(zhilian_candidates),
-                "detail_success": locals().get("detail_success", 0),
-                "detail_total": locals().get("detail_total", 0),
+                "detail_success": detail_success + cached_after_stop, "detail_total": detail_total,
+            })
+            atomic_json(zhilian_cache.path.with_name("zhilian-collection-summary.json"), {
+                "stopped": True, "candidates": len(zhilian_candidates),
+                "complete": detail_success + cached_after_stop, "cached_after_stop": cached_after_stop,
+                "summary": f"正式采集中断，保留有效正文{detail_success + cached_after_stop}份；{error}",
+            })
+        else:
+            atomic_json(zhilian_cache.path.with_name("zhilian-collection-summary.json"), {
+                "stopped": False, "candidates": len(zhilian_candidates), "complete": detail_success,
+                "summary": f"筛选后{len(zhilian_candidates)}个，处理{detail_total}个，取得有效正文{detail_success}份",
             })
     final_results = mark_cross_platform_duplicates(_deduplicate_results(results))
     facts = profile_facts(profile) or tuple(load_candidate_profile()["allowed_facts"])
@@ -608,8 +666,7 @@ def render_report(
     if source_health_override is not None: source_health=source_health_override
     source_labels = {"liepin": "猎聘", "zhilian": "智联招聘"}
     source_health = annotate_attempts(report_date, source_health)
-    output_path.write_text(
-        env.get_template("daily_report.html").render(
+    html = env.get_template("daily_report.html").render(
             generated_at=datetime.now().strftime("%Y-%m-%d %H:%M"), report_date=report_date,
             address=address, jobs=jobs, qualified=sum(is_priority_job(item) for item in jobs),
             supplemental=sum(item.is_supplemental and not item.is_excluded for item in jobs),
@@ -619,11 +676,9 @@ def render_report(
             application_stats=get_application_statistics(),
             candidate_profile=candidate, resume_name=get_setting("resume_name", "未上传"),
             profile_complete=profile_is_complete(candidate),
-        ), encoding="utf-8",
     )
     payload = [asdict(item) for item in jobs]
-    output_path.with_suffix(".json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    save_daily_report(report_date, str(output_path.resolve()), payload, source_health)
+    publish(report_date, output_path, html, payload, source_health)
     return jobs
 
 
@@ -646,8 +701,9 @@ def main() -> None:
         print(json.dumps({"count": len(jobs), "qualified": sum(is_priority_job(j) for j in jobs), "prepared": str(args.prepare_output.resolve())}, ensure_ascii=False))
         return
     if args.output and not args.candidates_json and not args.greetings_json and (args.resume or profile_is_complete()):
-        jobs = select_jobs(collect_report_jobs(args.resume, args.address, args.pages, date.fromisoformat(args.report_date)))
-        jobs=select_jobs(jobs,evaluation_date=date.fromisoformat(args.report_date))
+        day = date.fromisoformat(args.report_date)
+        pool = collect_report_jobs(args.resume, args.address, args.pages, day)
+        jobs = select_jobs(pool, evaluation_date=day)
         render_report(jobs, {}, args.output, args.report_date, args.address or "、".join(get_candidate_profile().get("cities", [])), require_greetings=False)
         print(json.dumps({"count": len(jobs), "qualified": sum(is_priority_job(j) for j in jobs), "output": str(args.output.resolve())}, ensure_ascii=False))
         return

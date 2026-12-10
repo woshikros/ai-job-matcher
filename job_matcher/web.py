@@ -18,6 +18,7 @@ from .backup import export_backup, parse_backup, restore_backup
 from .conversation_center import ConversationSyncError, sync_liepin_history, sync_liepin_overview
 from .daily_report import is_priority_job, recommendation_threshold
 from .source_attempts import annotate_attempts
+from .publication import recover_publications
 from .greetings import generate_headhunter_greeting, generate_local_greeting
 from .recruiting import RECRUITER_TYPES
 from .resume import ResumeReadError, extract_resume_text
@@ -47,6 +48,7 @@ UPLOADS = Path("uploads")
 @app.on_event("startup")
 def startup() -> None:
     initialize()
+    recover_publications()
     UPLOADS.mkdir(exist_ok=True)
     _refresh_existing_headhunter_greetings()
 

@@ -2,8 +2,33 @@
 import json
 import os
 import tempfile
+import time
 from contextlib import contextmanager
 from pathlib import Path
+
+
+_REPLACE_RETRY_SECONDS = 2.0
+
+
+def _replace_when_available(source, target):
+    """Windows readers can briefly deny replacement of an otherwise writable file.
+
+    Retry only this already-written temporary file, never the operation that
+    produced its contents (which may have made a platform request).
+    """
+    deadline = time.monotonic() + _REPLACE_RETRY_SECONDS
+    delay = 0.01
+    while True:
+        try:
+            os.replace(source, target)
+            return
+        except OSError as exc:
+            remaining = deadline - time.monotonic()
+            if (os.name != 'nt' or getattr(exc, 'winerror', None) not in {5, 32, 33}
+                    or remaining <= 0):
+                raise
+            time.sleep(min(delay, remaining))
+            delay = min(delay * 2, 0.1)
 
 
 def atomic_text(path: Path, text: str) -> None:
@@ -12,7 +37,7 @@ def atomic_text(path: Path, text: str) -> None:
     try:
         with os.fdopen(fd, 'w', encoding='utf-8') as stream:
             stream.write(text); stream.flush(); os.fsync(stream.fileno())
-        os.replace(name, path)
+        _replace_when_available(name, path)
     finally:
         if os.path.exists(name): os.unlink(name)
 

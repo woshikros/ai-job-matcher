@@ -6,7 +6,7 @@ import sqlite3
 from contextlib import closing
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from .recruiting import RECRUITER_TYPES, classify_recruiter, role_family
 
@@ -685,7 +685,11 @@ def get_excluded_identities(source: str = "liepin") -> tuple[set[str], set[str]]
     return ({str(row[0]) for row in rows}, {str(row[1]) for row in rows})
 
 
-def save_daily_report(report_date: str, html_path: str, jobs: list[dict[str, Any]], source_health: list[dict[str, Any]] | None = None) -> None:
+def save_daily_report(
+    report_date: str, html_path: str, jobs: list[dict[str, Any]],
+    source_health: list[dict[str, Any]] | None = None,
+    *, publication_id: str | None = None, artifact_writer: Callable[[], None] | None = None,
+) -> None:
     initialize()
     generated_at = datetime.now().isoformat(timespec="seconds")
     summary = {
@@ -696,6 +700,8 @@ def save_daily_report(report_date: str, html_path: str, jobs: list[dict[str, Any
         "source_health": source_health or [],
         "score_version": jobs[0].get("score_version", "v2") if jobs and all(item.get("score_version") == jobs[0].get("score_version") for item in jobs) else "mixed",
     }
+    if publication_id is not None:
+        summary["publication_id"] = publication_id
     with closing(sqlite3.connect(DB_PATH)) as connection, connection:
         connection.execute("PRAGMA foreign_keys=ON")
         connection.execute(
@@ -730,6 +736,8 @@ def save_daily_report(report_date: str, html_path: str, jobs: list[dict[str, Any
                     VALUES(?,?,?,?,?,?) ON CONFLICT(report_date,job_id) DO UPDATE SET fingerprint=excluded.fingerprint,
                     analysis=excluded.analysis,error=excluded.error,updated_at=excluded.updated_at""",
                     (report_date, str(enriched["job_id"]), str(enriched["fingerprint"]), json.dumps(analysis or {}, ensure_ascii=False), analysis_error, generated_at))
+        if artifact_writer is not None:
+            artifact_writer()
 
 def save_skill_observations(report_date: str, rows: list[dict[str, Any]]) -> None:
     initialize()
