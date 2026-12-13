@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>{{ heading }} · 职阅</title>
+  <style>
+    {% include 'daily/report.css' %}
+    {% include 'daily/layout.css' %}
+    {% include 'daily/section.css' %}
+    {% include 'daily/sections-layout.css' %}
+  </style>
+</head>
+{% from 'daily/icons.html' import icon, symbols %}
+{% from 'daily/components.html' import platform, close_bar, feedback, search_box, source_select with context %}
+<body class="section-page {{ current }}-page">
+  {{ symbols() }}
+  {% include 'daily/header.html' %}
+  <main class="wrap">
+    <section class="cover">
+      <div class="landscape" aria-hidden="true"></div>
+      <div class="cover-copy">
+        <h1>{{ heading }}</h1>
+        <div class="counts">{% block metrics %}{% endblock %}</div>
+      </div>
+      {% block cover_action %}{% endblock %}
+    </section>
+    {% if message %}<p class="banner" role="status">{{ icon('done') }}{{ message }}</p>{% endif %}
+    {% if error %}<p class="banner warning" role="alert">{{ icon('info') }}{{ error }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <dialog id="navigation">
+    {{ close_bar('职阅') }}
+    <div class="links dialog-body">
+      <a href="/">岗位精读 {{ icon('next') }}</a>
+      <a href="/applications">投递管理 / 填写反馈 {{ icon('next') }}</a>
+      <a href="/conversations">沟通中心 {{ icon('next') }}</a>
+      <a href="/application-review">投递复盘 {{ icon('next') }}</a>
+      <a href="/settings">求职档案 {{ icon('next') }}</a>
+      <a href="/#tools">能力分析与备份 {{ icon('next') }}</a>
+    </div>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+  <script>
+    {% include 'daily/section.js' %}
+    {% if current in ['applications','conversations'] %}{% include 'daily/feedback.js' %}{% endif %}
+    {% block script %}{% endblock %}
+  </script>
+</body>
+</html>

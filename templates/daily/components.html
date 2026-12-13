@@ -1,0 +1,59 @@
+{% from 'daily/icons.html' import icon %}
+
+{% macro platform(key) -%}
+  {% set label=(source_labels or {}).get(key,key) %}
+  {% if (source_logos or {}).get(key) %}
+  <img class="source-logo" src="{{ source_logos[key] }}" title="{{ label }}" alt="{{ label }}">
+  {% else %}<span class="source-fallback">{{ label }}</span>{% endif %}
+{%- endmacro %}
+
+{% macro close_bar(title) -%}
+  <header class="dialog-head"><h2>{{ title }}</h2><button type="button" class="square" data-close aria-label="关闭">{{ icon('x',20) }}</button></header>
+{%- endmacro %}
+
+{% macro source_select() %}
+  <select name="source" aria-label="平台">
+    {% for value,label in [('all','全部平台'),('liepin','猎聘'),('zhilian','智联招聘')] %}
+    <option value="{{ value }}" {% if value==source_filter %}selected{% endif %}>{{ label }}</option>
+    {% endfor %}
+  </select>
+{% endmacro %}
+
+{% macro search_box(placeholder) %}
+  <label class="search">{{ icon('search',17) }}<input type="search" name="q" value="{{ q or '' }}" placeholder="{{ placeholder }}" aria-label="{{ placeholder }}"></label>
+{% endmacro %}
+
+{% macro reason_options(item,pending=false) %}
+  <div class="reason-grid">
+    {% for reason in rejection_reasons %}
+    <label><input type="checkbox" {% if pending %}data-pending-reason{% else %}data-reject-reason{% endif %} value="{{ reason }}" {% if reason in (item.rejection_reasons or []) %}checked{% endif %}>{{ reason }}</label>
+    {% endfor %}
+  </div>
+{% endmacro %}
+
+{% macro feedback(item,conversation=false) %}
+  <div class="feedback-editor" data-feedback-box data-job-id="{{ item.job_id }}">
+    <div class="split-title">
+      <h3>{{ icon('flag') }}当前反馈 <span class="badge" data-feedback-label>{{ feedback_outcomes.get(item.feedback_outcome,'未更新') }}</span></h3>
+      <span class="muted" data-feedback-time>{% if item.feedback_updated_at %}更新于 {{ item.feedback_updated_at[:16]|replace('T',' ') }}{% endif %}</span>
+    </div>
+    <div class="choices">
+      {% for value,label in feedback_outcomes.items() %}
+      <button type="button" data-outcome="{{ value }}" aria-pressed="{{ 'true' if (item.feedback_outcome or 'unknown')==value else 'false' }}">{{ label }}</button>
+      {% endfor %}
+    </div>
+    <details class="reasons" {% if item.feedback_outcome=='rejected' %}open{% endif %}>
+      <summary>明确不合适的原因 {{ icon('down',15) }}</summary>
+      {{ reason_options(item) }}
+      <button type="button" class="button" data-confirm-rejection>保存“不合适”反馈</button>
+    </details>
+    <label class="field">HR 原话或简短说明
+      <textarea data-feedback-note rows="3" placeholder="记录对方的反馈或后续进展">{{ item.feedback_note or '' }}</textarea>
+    </label>
+    <div class="button-row">
+      {% if conversation %}<button type="button" class="button" data-use-last-recruiter>带入对方最后一条原话</button>{% endif %}
+      <button type="button" class="button primary" data-save-feedback>{{ icon('check',16) }}保存反馈{% if not conversation %}说明{% endif %}</button>
+      <span data-saved role="status"></span>
+    </div>
+  </div>
+{% endmacro %}

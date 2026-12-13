@@ -1,0 +1,27 @@
+{% set home = home|default('') %}
+{% set current = current|default('daily') %}
+{% set pages = [('daily','/','岗位精读'),('applications','/applications','投递管理'),('conversations','/conversations','沟通中心'),('review','/application-review','投递复盘')] %}
+<header class="masthead">
+  <div class="wrap mast-inner">
+    <a class="brand" href="{{ home }}/" aria-label="职阅首页">
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true"><path fill="#116756" d="M2 5.5C10 5.5 15 8 17 12v19C13 27 8 26 2 26zM34 10v16c-6 0-11 1-15 5V15c5-4 10-5 15-5Z"/><path fill="#69ae90" d="M19 12V7c3-3 8-5 12-5v5c-4 0-9 2-12 5Z"/></svg>
+      职阅
+    </a>
+    <nav aria-label="主要导航">
+      {% for key,link,title in pages %}
+      <a {% if current==key %}class="current" aria-current="page"{% endif %} href="{{ home }}{{ link }}" {% if key=='applications' %}title="投递管理 / 填写反馈"{% endif %}>{{ title }}</a>
+      {% endfor %}
+    </nav>
+    <div class="utilities">
+      {% if current=='daily' %}
+      {% if application_stats %}<button data-open="statistics" aria-label="投递统计">{{ icon('chart',17) }}<span>投递统计</span></button>{% endif %}
+      <button data-open="profile" aria-label="求职档案">{{ icon('profile',18) }}<span>求职档案</span></button>
+      <button class="square" data-open="tools" aria-label="更多工具">{{ icon('more',19) }}</button>
+      {% else %}
+      <a class="stats-link" href="/#statistics" aria-label="投递统计">{{ icon('chart',17) }}<span>投递统计</span></a>
+      <a class="profile-link" href="/settings" aria-label="求职档案" {% if current=='profile' %}aria-current="page"{% endif %}>{{ icon('profile',18) }}<span>求职档案</span></a>
+      <button class="square" data-open="navigation" aria-label="更多工具">{{ icon('more',19) }}</button>
+      {% endif %}
+    </div>
+  </div>
+</header>

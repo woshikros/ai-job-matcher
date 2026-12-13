@@ -1,5 +1,116 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>投递复盘</title><style>
-:root{--bg:#f4f6fa;--text:#172033;--muted:#667085;--blue:#2457d6}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1100px;margin:auto;padding:28px 18px 70px}.hero{background:linear-gradient(135deg,#142654,#2457d6);color:#fff;padding:24px;border-radius:17px}.hero h1{margin:0}.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.nav a{color:#fff;text-decoration:none;border:1px solid #ffffff66;border-radius:8px;padding:7px 10px}.nav .active{background:#fff;color:var(--blue);font-weight:800}.panel{background:#fff;border:1px solid #e3e8f0;border-radius:12px;padding:17px;margin:13px 0}.summary{display:grid;grid-template-columns:repeat(5,1fr);gap:9px}.metric{background:#f4f7fc;padding:12px;border-radius:8px}.value{font-size:24px;font-weight:800;color:var(--blue)}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:8px;border-bottom:1px solid #edf0f4}.muted{color:var(--muted)}.notice{background:#fff8e7;padding:10px}.evidence{background:#f8faff;padding:9px;border-radius:8px;margin:7px 0}@media(max-width:650px){.summary{grid-template-columns:repeat(2,1fr)}table{font-size:12px;display:block;overflow:auto}}
-</style></head><body><main><section class="hero"><h1>投递复盘</h1><nav class="nav"><a href="/conversations">沟通中心</a><a href="/applications">投递管理 / 填写反馈</a><a class="active" href="/application-review">投递复盘</a><a href="/">岗位面板</a></nav></section>
-<section class="panel"><h2>来自猎聘沟通记录的观察</h2><div class="summary"><div class="metric"><div class="value">{{ conversation_insights.recruiter_messages }}</div>对方有效消息</div><div class="metric"><div class="value">{{ conversation_insights.generic_replies }}</div>模板回复</div><div class="metric"><div class="value">{{ conversation_insights.substantive_replies }}</div>非模板回复</div><div class="metric"><div class="value">{{ conversation_insights.explicit_feedback }}</div>明确原因</div></div><p class="muted">来自本机已读取的聊天正文和手工反馈；系统通知不会计入。</p>{% if conversation_insights.recommendations %}<h3>下一步改进</h3><ul>{% for item in conversation_insights.recommendations %}<li>{{ item }}</li>{% endfor %}</ul>{% endif %}{% if conversation_insights.themes %}<h3>反复出现的原因</h3><table><tr><th>原因</th><th>次数</th><th>原话证据</th></tr>{% for item in conversation_insights.themes %}<tr><td>{{ item.reason }}</td><td>{{ item.count }}</td><td>{{ item.evidence|join('；') }}</td></tr>{% endfor %}</table>{% endif %}{% if conversation_insights.evidence %}<details><summary>查看HR原话</summary>{% for item in conversation_insights.evidence %}<div class="evidence"><strong>{{ item.company }} · {{ item.recruiter_name }}</strong><div>{{ item.content }}</div></div>{% endfor %}</details>{% endif %}</section>
-{% if not review.available %}<section class="panel">当前{{ review.total }}份，满50份后开放分类复盘，还差{{ 50-review.total }}份。</section>{% else %}<section class="panel"><h2>整体结果</h2><div class="summary"><div class="metric"><div class="value">{{ review.updated_mature }}/{{ review.mature_total }}</div>已填写/成熟</div><div class="metric"><div class="value">{{ review.overall.response_rate }}%</div>响应率</div><div class="metric"><div class="value">{{ review.overall.progress_rate }}%</div>有效推进率</div><div class="metric"><div class="value">{{ review.overall.rejection_rate }}%</div>拒绝率</div><div class="metric"><div class="value">{{ review.overall.interview_rate }}%</div>面试率</div></div><p class="muted">{{ review.observing }}份观察中；{{ review.overall.unknown }}份成熟记录尚未更新。</p>{% if not review.advice_ready %}<p class="notice">已填写成熟反馈{{ review.updated_mature }}条；满{{ review.minimum_advice }}条后才提供倾向性判断。</p>{% endif %}</section>{% if review.rejection_reasons %}<section class="panel"><h2>不合适原因</h2><table><tr><th>原因</th><th>岗位数</th></tr>{% for item in review.rejection_reasons %}<tr><td>{{ item.reason }}</td><td>{{ item.count }}</td></tr>{% endfor %}</table></section>{% endif %}{% for field,title in [('role_family','岗位类型'),('recruiter_type','招聘者类型'),('source','平台'),('greeting_strategy','话术类型')] %}<section class="panel"><h2>{{ title }}</h2><table><tr><th>分类</th><th>已填写/成熟</th><th>响应</th><th>推进</th><th>拒绝</th><th>面试</th><th>判断</th></tr>{% for item in review.groups[field] %}<tr><td>{{ item.label }}</td><td>{{ item.updated }}/{{ item.total }}</td><td>{{ item.response_rate }}%</td><td>{{ item.progress_rate }}%</td><td>{{ item.rejection_rate }}%</td><td>{{ item.interview_rate }}%</td><td>{% if item.enough_sample and review.advice_ready %}可参考{% else %}<span class="muted">样本不足</span>{% endif %}</td></tr>{% endfor %}</table></section>{% endfor %}{% endif %}</main></body></html>
+{% extends 'daily/section.html' %}
+{% set current='review' %}
+{% set heading='投递复盘' %}
+{% block metrics %}
+<span><b>{{ review.total }}</b> 累计投递</span>
+<span>{{ icon('calendar',15) }} 截至 {{ review.as_of }}</span>
+{% endblock %}
+{% block cover_action %}
+<a class="coverage-open" href="/applications?feedback=unknown&amp;sort=pending">更新投递反馈 {{ icon('next',15) }}</a>
+{% endblock %}
+{% macro rate_cell(rate) %}
+<td class="rate-cell"><span>{{ rate }}%</span><span class="bar"><i style="width:{{ rate|float }}%"></i></span></td>
+{% endmacro %}
+{% block content %}
+{% if review.available %}
+<section class="panel outcomes">
+  <div class="split-title"><h2>{{ icon('chart') }}整体结果</h2><span class="muted">{{ review.observing }} 份仍在 3 天观察期</span></div>
+  <div class="measurements">
+    <div class="measure"><span>已填写 / 成熟样本</span><strong>{{ review.updated_mature }}<small> / {{ review.mature_total }}</small></strong>
+      <span class="bar"><i style="width:{{ (review.updated_mature * 100 / review.mature_total)|round(1) if review.mature_total else 0 }}%"></i></span>
+    </div>
+    {% for key,label in [('response_rate','响应率'),('progress_rate','有效推进率'),('interview_rate','面试率'),('rejection_rate','拒绝率')] %}
+    <div class="measure {{ 'warm' if key=='rejection_rate' else '' }}"><span>{{ label }}</span>
+      <strong>{{ review.overall[key] }}<small>%</small></strong>
+      <span class="bar"><i style="width:{{ review.overall[key]|float }}%"></i></span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="hint">投递满 3 个自然日计入成熟样本。当前有 {{ review.overall.unknown }} 份成熟样本尚未更新，比例只使用已填写反馈的成熟记录计算。</p>
+  {% if not review.advice_ready %}<p class="banner warning">{{ icon('info',17) }}已填写 {{ review.updated_mature }} 条成熟反馈，满 {{ review.minimum_advice }} 条后提供倾向性建议。</p>{% endif %}
+</section>
+<section class="panel comparison">
+  <div class="split-title">
+    <h2>分类对比</h2>
+    {% set dimensions = [('role_family','岗位类型'),('recruiter_type','招聘者类型'),('source','平台'),('greeting_strategy','话术类型')] %}
+    <div class="segments" role="group" aria-label="对比维度">
+      {% for field,title in dimensions %}<button aria-pressed="{{ 'true' if loop.first else 'false' }}" data-dimension="{{ field }}" aria-controls="group-{{ field }}">{{ title }}</button>{% endfor %}
+    </div>
+  </div>
+  {% for field,title in dimensions %}
+  <div id="group-{{ field }}" data-group-table {% if not loop.first %}hidden{% endif %}>
+    <table>
+      <caption>按{{ title }}对比</caption>
+      <thead><tr><th>{{ title }}</th><th>已填写 / 成熟</th><th>响应率</th><th>有效推进率</th><th>面试率</th><th>拒绝率</th><th>判断</th></tr></thead>
+      <tbody>
+        {% for item in review.groups[field] %}
+        <tr>
+          <th scope="row">{{ {'codex_headhunter':'猎头定制','codex_custom':'逐岗定制'}.get(item.label,item.label) }}</th>
+          <td>{{ item.updated }} / {{ item.total }}</td>
+          {{ rate_cell(item.response_rate) }}{{ rate_cell(item.progress_rate) }}{{ rate_cell(item.interview_rate) }}{{ rate_cell(item.rejection_rate) }}
+          <td>{% if item.enough_sample and review.advice_ready %}<span class="badge">样本可参考</span>{% else %}<span class="muted">{% if item.updated < review.minimum_group %}已填写不足 {{ review.minimum_group }} 条{% else %}整体反馈不足 {{ review.minimum_advice }} 条{% endif %}</span>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="7" class="empty">这一分类暂无成熟样本</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<section class="panel outcomes locked">
+  <h2>{{ icon('chart') }}分类复盘尚未解锁</h2>
+  <p>当前累计 {{ review.total }} 份，满 50 份后开放分类复盘，还差 {{ 50-review.total }} 份。</p>
+  <div class="progress-label"><span class="bar"><i style="width:{{ review.total*2 }}%"></i></span><strong>{{ review.total }} / 50</strong></div>
+</section>
+{% endif %}
+<div class="two-panels review-lower">
+  <section class="panel">
+    <h2>{{ icon('book') }}来自沟通记录的观察</h2>
+    <div class="insight-grid">
+      {% for key,label in [('recruiter_messages','对方有效消息'),('generic_replies','常规模板回复'),('substantive_replies','非模板回复'),('explicit_feedback','含明确原因')] %}
+      <div><strong>{{ conversation_insights[key] }}</strong>{{ label }}</div>
+      {% endfor %}
+    </div>
+    <p class="hint">依据本机保存的聊天正文及手工填写的不合适原因统计，系统通知不计入。</p>
+    {% if conversation_insights.recommendations %}
+    <div class="recommendations">
+      <h3>{{ icon('spark') }}下一步改进</h3>
+      <ul>{% for item in conversation_insights.recommendations %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if conversation_insights.evidence %}
+    <details><summary>查看可用于复盘的 HR 原话 {{ icon('down',16) }}</summary>
+      {% for item in conversation_insights.evidence %}<blockquote><b>{{ item.company }} · {{ item.recruiter_name }}</b><p>{{ item.content }}</p></blockquote>{% endfor %}
+    </details>
+    {% endif %}
+  </section>
+  <div>
+    {% if review.available and review.rejection_reasons %}
+    <section class="panel">
+      <div class="split-title"><h2>{{ icon('flag') }}明确不合适的原因</h2><span class="muted">受影响岗位数</span></div>
+      {% set max_count = review.rejection_reasons|map(attribute='count')|max %}
+      <div class="reason-chart">
+        {% for item in review.rejection_reasons %}
+        <div><span>{{ item.reason }}</span><span class="bar"><i style="width:{{ item.count*100 / max_count if max_count else 0 }}%"></i></span><b>{{ item.count }}</b></div>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+    <section class="panel">
+      <h2>{{ icon('layers') }}反复出现的原因</h2>
+      {% for item in conversation_insights.themes %}
+        <details class="theme">
+          <summary><span>{{ item.reason }}</span><span class="badge">{{ item.count }} 次</span>{{ icon('down',16) }}</summary>
+          {% for quote in item.evidence %}<blockquote>{{ quote }}</blockquote>{% else %}<p class="hint">来自手工反馈分类</p>{% endfor %}
+        </details>
+      {% else %}<p class="hint">暂无明确原因记录。</p>{% endfor %}
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block script %}
+all('[data-dimension]').forEach(button => button.addEventListener('click',()=>{
+  all('[data-dimension]').forEach(other=>other.setAttribute('aria-pressed',String(button===other)));
+  all('[data-group-table]').forEach(panel=>{panel.hidden=panel.id!==button.getAttribute('aria-controls');});
+}));
+{% endblock %}

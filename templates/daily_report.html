@@ -3,62 +3,106 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>每日AI岗位精读</title>
-  <style>
-    :root{--bg:#f4f6fa;--card:#fff;--text:#172033;--muted:#667085;--blue:#2457d6;--green:#087a55;--amber:#a15c00;--red:#b42318}
-    *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.65 system-ui,"Microsoft YaHei",sans-serif}
-    main{max-width:1080px;margin:auto;padding:32px 18px 70px}.hero{background:linear-gradient(135deg,#142654,#2457d6);color:#fff;padding:28px;border-radius:18px}
-    .stats-panel{background:#fff;border:1px solid #e5e9f0;border-radius:15px;padding:20px;margin:14px 0;box-shadow:0 4px 18px #1720330a}.stats-head{display:flex;justify-content:space-between;gap:12px;align-items:end;margin-bottom:14px}.stats-title{font-size:19px;font-weight:800}.stats-note{color:var(--muted);font-size:13px}.stats-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}.stat-card{background:#f7f9fd;border-radius:12px;padding:14px 16px}.stat-value{font-size:28px;font-weight:850;color:var(--blue)}.stat-label{color:var(--muted);font-size:13px}.stat-links{margin:8px 0 16px}.stat-links a{margin-right:14px;color:var(--blue);font-weight:700}.daily-chart{display:grid;grid-template-columns:repeat(14,minmax(36px,1fr));gap:7px;align-items:end}.daily-item{text-align:center;min-width:0}.daily-count{font-size:12px;font-weight:750;height:20px}.daily-track{height:58px;border-radius:6px;background:#eef2f8;display:flex;align-items:end;overflow:hidden}.daily-bar{width:100%;min-height:0;background:linear-gradient(180deg,#5b83ef,#2457d6);border-radius:6px 6px 0 0}.daily-label{font-size:11px;color:var(--muted);margin-top:5px;white-space:nowrap}.recruiter-select{padding:4px 7px;border:1px solid #ccd4e0;border-radius:7px;background:#fff}.generate{border:0;border-radius:7px;background:#2457d6;color:#fff;padding:7px 11px;margin-top:10px}
-    .history{background:#fff;border:1px solid #e5e9f0;border-radius:12px;padding:12px 15px;margin:14px 0}.history select,.history button{padding:7px 10px;border:1px solid #ccd4e0;border-radius:7px;background:#fff}.history button{background:#2457d6;color:#fff;border-color:#2457d6}
-    .profile-card{background:#fff;border:2px solid #b9c9f7;border-radius:14px;padding:16px 18px;margin:14px 0}.profile-card strong{color:var(--blue)}.profile-edit{float:right;background:var(--blue);color:#fff;padding:7px 12px;border-radius:8px;text-decoration:none}
-    h1{margin:0 0 6px;font-size:30px}.meta{opacity:.82}.note{margin:18px 0;color:var(--muted)}
-    article{background:var(--card);border:1px solid #e5e9f0;border-radius:15px;padding:22px;margin:15px 0;box-shadow:0 4px 18px #1720330a}
-    .top{display:flex;gap:18px;justify-content:space-between}.rank{color:var(--muted);font-size:13px}.title{font-size:20px;font-weight:750}.company{color:var(--blue);margin-top:3px}
-    .score{font-size:28px;font-weight:800;white-space:nowrap}.tier{font-size:12px;text-align:center;border-radius:20px;padding:2px 9px;background:#eaf0ff;color:var(--blue)}
-    .facts{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.fact,.tag{background:#f1f4f8;border-radius:8px;padding:4px 9px}.good{background:#e9f8f2;color:var(--green)}.risk{background:#fff1ec;color:var(--red)}
-    .verdict{font-size:16px;background:#f8faff;border-left:4px solid var(--blue);padding:10px 13px;margin:12px 0}.closing{background:#fff0e8;color:#a64500}.eligibility{font-weight:700}.excluded-list article{border-left:5px solid var(--red)}
-    .greeting{margin:14px 0;padding:14px;background:#fff9e8;border:1px solid #f1d891;border-radius:10px;color:#563b00}.greeting-title{font-weight:750;margin-bottom:6px}.copy{border:0;border-radius:7px;background:#8a5a00;color:#fff;padding:5px 10px;margin-left:8px;cursor:pointer}
-    .supplement{display:inline-block;margin-top:7px;padding:3px 9px;border-radius:14px;background:#fff0e8;color:#a64500;font-size:12px}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}.action{border:1px solid #ccd4e0;background:#fff;border-radius:8px;padding:7px 11px;cursor:pointer}.action.applied{color:#087a55;border-color:#8dd8bd}.action.dismissed{color:#b42318;border-color:#f0aaa4}.status{font-weight:700;color:#2457d6;align-self:center}
-    .source-logo-wrap{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;margin-right:8px;padding:2px 4px;vertical-align:-7px;border:1px solid #e5e9f0;border-radius:7px;background:#fff;box-shadow:0 1px 3px #17203312}.source-logo{display:block;width:22px;height:22px;object-fit:contain}.source-fallback{font-size:11px;font-weight:700;color:var(--blue);white-space:nowrap}.duplicate .source-logo-wrap{margin:0 3px;vertical-align:-8px}.duplicate{margin:10px 0;padding:8px 11px;border-radius:8px;background:#fff4e5;color:#8a4b00}.health{margin:14px 0;padding:12px 15px;border-radius:10px;background:#eaf8f1;color:#087a55}.health.bad{background:#fff0ed;color:#b42318}.health.wait{background:#fff8e7;color:#8a5a00}
-    .manage-search{display:flex;gap:8px;margin:12px 0}.manage-search input{flex:1;min-width:0;padding:9px 11px;border:1px solid #ccd4e0;border-radius:8px}.manage-search button,.stat-links a.manage-link{border:0;background:var(--blue);color:#fff;border-radius:8px;padding:9px 14px;text-decoration:none;font-weight:700}
-    details{margin-top:14px;border-top:1px solid #edf0f4;padding-top:12px}summary{cursor:pointer;color:var(--blue);font-weight:650}.jd{white-space:pre-wrap;color:#344054;margin-top:12px}
-    a.btn{display:inline-block;margin-top:14px;color:#fff;background:var(--blue);padding:7px 13px;border-radius:8px;text-decoration:none}
-    @media(max-width:650px){.top{display:block}.score{margin-top:8px}.hero{padding:21px}h1{font-size:25px}.stats-head{display:block}.daily-chart{grid-template-columns:repeat(7,minmax(34px,1fr));row-gap:13px}}
-  </style>
+  <meta name="theme-color" content="#f6f7f4">
+  <title>{{ report_date or '' }} 每日 AI 岗位精读</title>
+  <style>{% include 'daily/report.css' %}
+  {% include 'daily/layout.css' %}</style>
 </head>
-<body>{% macro platform_logo(source) -%}{% set key=source or 'liepin' %}{% set labels=source_labels|default({}) %}{% set logos=source_logos|default({}) %}{% set label=labels.get(key,key) %}<span class="source-logo-wrap" data-source-logo="{{ key }}" title="{{ label }}" aria-label="{{ label }}">{% if logos.get(key) %}<img class="source-logo" src="{{ logos.get(key) }}" alt="{{ label }}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="source-fallback" hidden>{{ label }}</span>{% else %}<span class="source-fallback">{{ label }}</span>{% endif %}</span>{%- endmacro %}<main>
-  <section class="hero"><h1>每日AI岗位精读</h1><div class="meta">{{ address }} · {{ report_date or generated_at }} · 优先投递 {{ qualified }} 个{% if supplemental %} · 谨慎候选 {{ supplemental }} 个{% endif %}</div></section>
-  {% if candidate_profile %}<section class="profile-card"><a class="profile-edit" href="/settings">{% if profile_complete %}设置/修改求职档案{% else %}立即完成求职档案{% endif %}</a><strong>我的求职档案</strong>{% if profile_complete %}<div>简历：{{ resume_name }} · 城市：{{ candidate_profile.cities|join('、') }} · 岗位月薪上限门槛：{% if candidate_profile.salary_upper_floor %}至少{{ candidate_profile.salary_upper_floor // 1000 }}K{% else %}不限{% endif %}</div><div>目标方向：{{ candidate_profile.target_roles|join('、') }}</div>{% else %}<div class="risk" style="margin-top:9px">档案尚未完成。你可以预览岗位面板，但生成日报前必须上传简历，并设置城市和目标岗位方向。</div>{% endif %}</section>{% endif %}
-  {% if application_stats %}<section class="stats-panel" id="application-stats">
-    <div class="stats-head"><div class="stats-title">投递统计</div><div class="stats-note">按实际确认投递日期 · 最近14个自然日</div></div>
-    <div class="stats-summary"><div class="stat-card"><div class="stat-value" data-stat-today>{{ application_stats.today }}</div><div class="stat-label">今日已投递</div></div><div class="stat-card"><div class="stat-value" data-stat-total>{{ application_stats.total }}</div><div class="stat-label">累计已投递</div></div><div class="stat-card"><div class="stat-value" data-stat-progress>{{ application_stats.review_progress }}/50</div><div class="stat-label">投递复盘进度</div></div></div><div class="stat-links"><a class="manage-link" href="/applications">投递管理 / 填写反馈</a>{% if application_stats.review_available %}<a href="/application-review">查看投递复盘</a>{% else %}<span class="stats-note">满50份后开放分类复盘</span>{% endif %}</div><form class="manage-search" action="/applications" method="get"><input name="q" placeholder="搜索已投公司、岗位、招聘者、话术或反馈"><button>搜索已投岗位</button></form>
-    <div class="daily-chart" data-stat-daily>{% for item in application_stats.daily %}<div class="daily-item" title="{{ item.date }}：{{ item.count }}份"><div class="daily-count">{{ item.count }}</div><div class="daily-track"><div class="daily-bar" style="height:{% if application_stats.max_daily %}{{ (item.count * 100 / application_stats.max_daily)|round|int }}{% else %}0{% endif %}%"></div></div><div class="daily-label">{{ item.label }}</div></div>{% endfor %}</div>
-  </section>{% endif %}
-  {% for health in source_health or [] %}<div class="health {% if health.status in ['failed','degraded'] %}bad{% elif health.status!='ok' %}wait{% endif %}"><strong>{{ health.label }}：</strong>{% if health.outcome %}{% if health.first_attempt %}首轮{{ health.first_attempt.status }}。{% endif %}最终{{ health.outcome }}。{{ health.summary }}{% if health.first_attempt.status == '中断' and health.first_attempt.error %} 首轮原因 {{ health.first_attempt.error }}{% endif %}{% elif health.status in ['failed','degraded'] %}数据源异常{% if health.error %}（{{ health.error }}）{% endif %}。{% elif health.status=='ok' %}数据源正常。{% else %}等待首次成功读取。{% endif %}</div>{% endfor %}
-  {% if report_dates %}<form class="history" method="get"><label>历史日期：<select name="date">{% for item in report_dates %}<option value="{{ item.report_date }}" {% if item.report_date==report_date %}selected{% endif %}>{{ item.report_date }}（{{ item.qualified }}优先{% if item.supplemental %}+{{ item.supplemental }}谨慎{% endif %}）</option>{% endfor %}</select></label> <label>平台：<select name="source"><option value="all">全部</option><option value="liepin" {% if source_filter=='liepin' %}selected{% endif %}>猎聘</option><option value="zhilian" {% if source_filter=='zhilian' %}selected{% endif %}>智联招聘</option></select></label> <label>招聘者：<select name="recruiter_type"><option value="all">全部</option><option value="employer" {% if recruiter_filter=='employer' %}selected{% endif %}>企业招聘方</option><option value="headhunter" {% if recruiter_filter=='headhunter' %}selected{% endif %}>猎头</option><option value="unknown" {% if recruiter_filter=='unknown' %}selected{% endif %}>待确认</option></select></label> <label>状态：<select name="status"><option value="all">全部</option><option value="pending" {% if status_filter=='pending' %}selected{% endif %}>未处理</option><option value="applied" {% if status_filter=='applied' %}selected{% endif %}>已投递</option><option value="dismissed" {% if status_filter=='dismissed' %}selected{% endif %}>不考虑</option></select></label> <label>新旧：<select name="freshness"><option value="all">全部</option><option value="new" {% if freshness_filter=='new' %}selected{% endif %}>本机当日收录</option><option value="3d" {% if freshness_filter=='3d' %}selected{% endif %}>本机最近3天收录</option></select></label> <button>查看</button></form>{% endif %}
-  <section class="history"><a href="/api/backup">下载历史备份</a> <form action="/api/backup/restore" method="post" enctype="multipart/form-data" style="display:inline"><input type="file" name="file" accept=".json" required><button>恢复备份</button></form> <form action="/api/reports/skill-gaps" method="post" style="display:inline"><button type="submit">生成能力差距报告</button></form>{% if latest_skill_gap_report %} <a href="/skill-gaps">查看最新能力差距报告</a>{% endif %} <small>备份不包含简历原文。</small></section>
-  <p class="note">依据完整岗位职责与简历经历排序。报告只做检索和分析，不会自动投递。</p>
-  {% if pool_summary %}<p class="note" id="candidate-coverage">本期保存{{ pool_summary.pool_total }}条候选，{{ pool_summary.above_consider }}条达到谨慎分数线，按已配置名额展示{{ pool_summary.displayed }}条。其余达线岗位仍保留在本机候选池，未展示不等于不符合。</p>{% endif %}
-  {% for job in jobs %}{% if not job.is_excluded %}
-  <article>
-    {% set job_threshold = job.priority_threshold|default(82 if job.score_version|default('v2') == 'v3' else 70) %}
-    <div class="top"><div><div class="rank">第 {{ loop.index }} 名</div><div class="title">{{ platform_logo(job.source) }}{{ job.name }}</div><div class="company">{{ job.company }}</div>{% if job.is_supplemental %}<span class="supplement">谨慎候选</span>{% endif %}</div><div><div class="score">{{ job.score }}分</div><div class="tier">{{ job.tier }}</div></div></div>
-    {% if job.duplicate_group %}<div class="duplicate">跨平台重复：{% for source in job.duplicate_sources %}{{ platform_logo(source) }}{% endfor %}均有，可分别人工投递。</div>{% endif %}
-    <div class="facts"><span class="fact">{{ job.location }}</span><span class="fact">{{ job.salary }}</span><span class="fact">{{ job.work_years }}</span><span class="fact">{{ job.education }}</span>{% if job.industry %}<span class="fact">{{ job.industry }}</span>{% endif %}<span class="fact">招聘者：<select class="recruiter-select" data-recruiter-select data-job-id="{{ job.job_id }}" data-fingerprint="{{ job.fingerprint }}"><option value="employer" {% if job.recruiter_type=='employer' %}selected{% endif %}>企业招聘方</option><option value="headhunter" {% if job.recruiter_type=='headhunter' %}selected{% endif %}>猎头</option><option value="unknown" {% if job.recruiter_type not in ['employer','headhunter'] %}selected{% endif %}>待确认</option></select>{% if job.recruiter_name %} · {{ job.recruiter_name }}{% endif %}</span>{% if job.published_at %}<span class="fact">平台更新 {{ job.published_at }}</span>{% else %}<span class="fact salary-unknown">平台更新时间未知</span>{% endif %}{% if job.first_seen %}<span class="fact">本机首次收录 {{ job.first_seen }}</span>{% endif %}{% if job.seen_count %}<span class="fact">本机检出 {{ job.seen_count }} 个工作日</span>{% endif %}{% if job.deadline %}<span class="fact {% if job.posting_status=='closing_soon' %}closing{% endif %}">截止 {{ job.deadline }}{% if job.posting_status=='closing_soon' %} · 尽快投递{% endif %}</span>{% else %}<span class="fact salary-unknown">截止日期待确认</span>{% endif %}</div>{% if job.recruiter_evidence %}<div class="stats-note">招聘者判断依据：{{ job.recruiter_evidence }}</div>{% endif %}
-    <div class="verdict">{{ job.verdict }}</div>{% if job.eligibility_verdict=='flag' %}<div class="tag risk eligibility">硬性条件：需确认</div>{% else %}<div class="tag good eligibility">硬性条件：符合</div>{% endif %}{% for warning in job.content_warnings or [] %}<span class="tag risk">安全提示：{{ warning }}</span>{% endfor %}
-    {% if job.score_breakdown %}<details><summary>查看评分依据（{{ job.score_version or '旧版' }}）</summary><div class="facts">{% for label,value in job.score_breakdown.items() %}<span class="fact">{{ label }} {{ value }}分</span>{% endfor %}</div>{% if job.hard_knockouts %}<div>{% for item in job.hard_knockouts %}<span class="tag risk">硬条件：{{ item }}</span>{% endfor %}</div>{% endif %}</details>{% endif %}
-    <div>{% for item in job.matched %}<span class="tag good">匹配：{{ item }}</span>{% endfor %}{% for item in job.gaps %}<span class="tag risk">风险：{{ item }}</span>{% endfor %}</div>
-    <div data-greeting-box data-job-id="{{ job.job_id }}" data-fingerprint="{{ job.fingerprint }}">{% if job.greeting %}<div class="greeting"><div class="greeting-title">建议招呼语（{{ job.greeting|length }}字）<button class="copy" type="button" data-copy="{{ job.greeting }}">复制</button></div><div><strong>{{ job.greeting[:20] }}</strong>{{ job.greeting[20:] }}</div></div>{% elif job.score < job_threshold %}<button class="generate" type="button" data-greeting-generate>生成招呼语</button>{% endif %}</div>
-    <div class="actions" data-job-id="{{ job.job_id }}" data-source="{{ job.source or 'liepin' }}" data-fingerprint="{{ job.fingerprint }}"><span class="status">状态：<span data-status-label>{{ {'pending':'未处理','applied':'已投递','dismissed':'不考虑'}.get(job.status,'未处理') }}</span></span><button class="action applied" data-status-action="applied">确认人工已投递</button><button class="action dismissed" data-status-action="dismissed">不考虑</button><button class="action" data-status-action="pending">撤销状态</button></div>
-    <details><summary>查看完整JD</summary><div class="jd">{{ job.detail }}</div></details>
-    <a class="btn" href="{{ job.url }}" target="_blank" rel="noopener">打开{{ source_labels.get(job.source or 'liepin', job.source) }}详情</a>
-  </article>{% endif %}{% endfor %}
-  {% if excluded_count %}<section class="excluded-list"><h2>已排除岗位（{{ excluded_count }}）</h2><p class="note">以下岗位存在明确不符条件，不占推荐名额，仍保留原始依据供你核对。</p>{% for job in jobs %}{% if job.is_excluded %}<article><div class="title">{{ platform_logo(job.source) }}{{ job.name }}</div><div class="company">{{ job.company }}</div><div>{% for reason in job.eligibility_reasons or [] %}<span class="tag risk">{{ reason }}</span>{% endfor %}</div><details><summary>查看完整JD</summary><div class="jd">{{ job.detail }}</div></details><a class="btn" href="{{ job.url }}" target="_blank" rel="noopener">打开岗位详情</a></article>{% endif %}{% endfor %}</section>{% endif %}
-</main><script>
-document.querySelectorAll('[data-copy]').forEach(function(button){button.addEventListener('click',function(){var text=button.getAttribute('data-copy');function done(){button.textContent='已复制';setTimeout(function(){button.textContent='复制'},1200)}if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(done)}else{var area=document.createElement('textarea');area.value=text;document.body.appendChild(area);area.select();document.execCommand('copy');area.remove();done()}})});
-var labels={pending:'未处理',applied:'已投递',dismissed:'不考虑'};
-function renderApplicationStats(stats){var panel=document.getElementById('application-stats');if(!panel||!stats)return;panel.querySelector('[data-stat-today]').textContent=stats.today;panel.querySelector('[data-stat-total]').textContent=stats.total;var progress=panel.querySelector('[data-stat-progress]');if(progress)progress.textContent=stats.review_progress+'/50';var chart=panel.querySelector('[data-stat-daily]');chart.textContent='';var max=stats.max_daily||0;stats.daily.forEach(function(item){var box=document.createElement('div');box.className='daily-item';box.title=item.date+'：'+item.count+'份';var count=document.createElement('div');count.className='daily-count';count.textContent=item.count;var track=document.createElement('div');track.className='daily-track';var bar=document.createElement('div');bar.className='daily-bar';bar.style.height=(max?Math.round(item.count*100/max):0)+'%';var label=document.createElement('div');label.className='daily-label';label.textContent=item.label;track.appendChild(bar);box.appendChild(count);box.appendChild(track);box.appendChild(label);chart.appendChild(box)})}
-document.querySelectorAll('[data-recruiter-select]').forEach(function(select){select.addEventListener('change',async function(){select.disabled=true;try{var r=await fetch('/api/jobs/'+encodeURIComponent(select.dataset.jobId)+'/recruiter',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fingerprint:select.dataset.fingerprint,recruiter_type:select.value})}),j=await r.json();if(!r.ok)throw new Error(j.error||'保存失败');location.reload()}catch(e){select.disabled=false;alert(e.message)}})});
-document.querySelectorAll('[data-greeting-generate]').forEach(function(button){button.addEventListener('click',async function(){var box=button.closest('[data-greeting-box]');button.disabled=true;try{var r=await fetch('/api/jobs/'+encodeURIComponent(box.dataset.jobId)+'/greeting',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fingerprint:box.dataset.fingerprint,regenerate:false})}),j=await r.json();if(!r.ok)throw new Error(j.error||'生成失败');location.reload()}catch(e){button.disabled=false;alert(e.message)}})});
-document.querySelectorAll('[data-status-action]').forEach(function(button){button.addEventListener('click',async function(){var box=button.closest('[data-job-id]');try{var response=await fetch('http://127.0.0.1:8000/api/jobs/'+encodeURIComponent(box.dataset.jobId)+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:button.dataset.statusAction,fingerprint:box.dataset.fingerprint,source:box.dataset.source})});if(!response.ok)throw new Error();var result=await response.json();box.querySelector('[data-status-label]').textContent=labels[button.dataset.statusAction];renderApplicationStats(result.statistics)}catch(e){alert('状态未保存。请先通过桌面“AI岗位面板”快捷方式启动本机面板。')}})});
-</script></body></html>
+{% from 'daily/icons.html' import icon, symbols %}
+{% set live = report_dates is defined %}
+{% set home = '' if live else 'http://127.0.0.1:8000' %}
+{% set labels = source_labels|default({}) %}
+{% set logos = source_logos|default({}) %}
+{% set visible_jobs = jobs|rejectattr('is_excluded')|list %}
+{% set dated_jobs = visible_jobs|selectattr('published_at')|list %}
+{% set excluded = jobs|selectattr('is_excluded')|list %}
+{% set recent = visible_jobs|selectattr('is_new')|list %}
+{% set status_names = {'pending':'未处理','applied':'已投递','dismissed':'不考虑'} %}
+{% set selected_day = report_date or (generated_at|default(''))[:10] %}
+{% set affected = (source_health or [])|rejectattr('enabled')|list %}
+{% set abnormal = (source_health or [])|rejectattr('status','equalto','ok')|list %}
+{% set limited = affected or abnormal %}
+{% macro platform_logo(source) -%}
+  {% set key = source or 'liepin' %}{% set label=labels.get(key,key) %}
+  <span class="source-logo-wrap" data-source-logo="{{ key }}" title="{{ label }}">{% if logos.get(key) %}<img class="source-logo" src="{{ logos.get(key) }}" alt="{{ label }}" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="source-fallback" hidden>{{ label }}</span>{% else %}<span class="source-fallback">{{ label }}</span>{% endif %}</span>
+{%- endmacro %}
+{% macro popup_head(title) -%}
+<header class="dialog-head"><h2>{{ title }}</h2><button class="square" type="button" data-close aria-label="关闭">{{ icon('x',20) }}</button></header>
+{%- endmacro %}
+{% macro job_link(job) %}
+  {% if job.url and (job.url.startswith('https://') or job.url.startswith('http://')) %}
+  <a class="button primary external" href="{{ job.url }}" target="_blank" rel="noopener noreferrer">查看原职位 {{ icon('arrow',16) }}</a>
+  {% endif %}
+{% endmacro %}
+<body>
+{{ symbols() }}
+{% include 'daily/header.html' %}
+<main class="wrap">
+  <section class="cover">
+    <div class="landscape" aria-hidden="true"></div>
+    <div class="cover-copy">
+      <div class="date-line">
+        <span class="date-pick">{{ icon('calendar',17) }}<time datetime="{{ selected_day }}">{{ selected_day or '暂无日报' }}</time>
+          {% if report_dates %}{{ icon('down',14) }}
+          <select name="date" aria-label="切换历史日期" form="filters" id="date">
+            {% for item in report_dates %}<option value="{{ item.report_date }}" {% if item.report_date==report_date %}selected{% endif %}>{{ item.report_date }}　{{ item.qualified }} 优先 · {{ item.supplemental or 0 }} 谨慎</option>{% endfor %}
+          </select>{% endif %}
+        </span>
+        <span class="place">{{ icon('pin',16) }}{{ address or '城市待设置' }}</span>
+      </div>
+      <h1>每日 <span>AI</span> 岗位精读</h1>
+      <div class="counts">
+        <span><b>{{ qualified|default(0) }}</b> 优先岗位</span>
+        <span><b>{{ supplemental|default(0) }}</b> 谨慎候选</span>
+        {% if live or recent %}<span><b>{{ recent|length }}</b> 本机当日收录</span>{% endif %}
+      </div>
+    </div>
+    <button class="coverage-open" data-open="coverage"><i class="dot {{ 'amber' if limited else '' }}"></i>{{ '部分来源受限' if limited else '采集概况' }} {{ icon('next',14) }}</button>
+  </section>
+  {% if candidate_profile and not profile_complete %}<p class="notice">请先完善简历、城市和目标方向。<a href="{{ home }}/settings">设置求职档案</a></p>{% endif %}
+  <div class="toolbar" id="toolbar">
+    <div class="switch" role="group" aria-label="岗位分组">
+      <button data-group="visible" aria-pressed="true">精选岗位 <span>{{ visible_jobs|length }}</span></button>
+      <button data-group="excluded" aria-pressed="false">已排除 <span>{{ excluded|length }}</span></button>
+    </div>
+    <div class="filters">
+      <label class="search">{{ icon('search',17) }}<input type="search" id="search" placeholder="搜索岗位或公司" aria-label="搜索岗位或公司"></label>
+      <label class="select-shell"><select name="source" aria-label="平台" form="filters" id="source">
+        {% for value,label in [('all','全部平台'),('liepin','猎聘'),('zhilian','智联招聘')] %}
+        <option value="{{ value }}" {% if source_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>{{ icon('down',15) }}</label>
+      <button class="button" data-open="filter-dialog" id="filter-trigger">{{ icon('filter',17) }}筛选<span id="filter-count" hidden></span></button>
+    </div>
+  </div>
+  <div class="workspace" id="workspace">
+    <aside class="list-pane" aria-label="岗位列表">
+    {% for job in jobs %}
+      {% set is_out = job.is_excluded|default(false) %}
+      <button class="row" type="button" data-index="{{ loop.index0 }}" data-section="{{ 'excluded' if is_out else 'visible' }}" data-platform="{{ job.source or 'liepin' }}" data-type="{{ job.recruiter_type or 'unknown' }}" data-status="{{ job.status or 'pending' }}" data-new="{{ 1 if job.is_new else 0 }}" data-first="{{ job.first_seen or '' }}" aria-controls="job-{{ loop.index0 }}" {% if is_out %}hidden{% endif %}>
+        <span class="row-top"><span class="row-company">{{ platform_logo(job.source) }}<span>{{ job.company or '公司待确认' }}</span></span>
+          {% if not is_out %}<span class="row-score">{{ job.score }} <small>分</small></span>{% endif %}
+        </span>
+        <span class="row-title">{{ job.name }}</span>
+        <span class="row-bottom"><span class="pay">{{ (job.salary or '薪资待确认')|replace('k','K') }}</span>
+          <span class="row-location">{{ job.location or address }}</span>
+          {% if not is_out %}<span class="mini-label {{ 'caution' if job.is_supplemental else '' }}">{{ '谨慎' if job.is_supplemental else '优先' }}</span>{% endif %}
+        </span>
+        {% if not is_out %}<span class="row-mark" {% if job.status not in ['applied','dismissed'] and not job.is_new %}hidden{% endif %}>{{ status_names.get(job.status) if job.status in ['applied','dismissed'] else '本机当日收录' }}</span>{% endif %}
+      </button>
+    {% endfor %}
+    </aside>
+    <div class="detail-stack">
+      <div class="mobile-back"><button data-back>{{ icon('back') }} 返回列表</button><span id="mobile-position"></span></div>
+      {% for job in jobs %}{% set idx = loop.index0 %}{% include 'daily/detail.html' %}{% endfor %}
+    </div>
+    <section class="empty" hidden>
+      {{ icon('book',36) }}<h2 id="empty-title">没有符合条件的岗位</h2>
+      <button data-reset class="button">清除筛选</button>
+    </section>
+  </div>
+</main>
+{% include 'daily/dialogs.html' %}
+<div role="status" id="toast" hidden></div>
+<script>{% include 'daily/report.js' %}</script>
+</body>
+</html>

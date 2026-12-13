@@ -1,0 +1,86 @@
+<dialog id="filter-dialog" aria-label="筛选岗位">
+  {{ popup_head('筛选岗位') }}
+  <div class="dialog-body">
+    <form class="filter-grid" id="filters" method="get" action="{{ home }}/">
+      <label>招聘者<select name="recruiter_type">
+        {% for value,label in [('all','全部招聘者'),('employer','企业招聘方'),('headhunter','猎头'),('unknown','待确认')] %}<option value="{{ value }}" {% if recruiter_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <label>处理状态<select name="status">
+        {% for value,label in [('all','全部状态'),('pending','未处理'),('applied','已投递'),('dismissed','不考虑')] %}<option value="{{ value }}" {% if status_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <label>发现时间<select name="freshness">
+        {% for value,label in [('all','不限时间'),('new','当日新增'),('3d','最近3天发现')] %}<option value="{{ value }}" {% if freshness_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select></label>
+      <div class="dialog-foot"><button type="button" data-reset>重置筛选</button><button class="button primary" type="submit">应用筛选</button></div>
+    </form>
+  </div>
+</dialog>
+
+<dialog id="coverage" aria-label="采集概况">
+  {{ popup_head('采集概况') }}
+  <div class="dialog-body">
+    {% if pool_summary %}
+    <p class="note" id="candidate-coverage">本期保存 {{ pool_summary.pool_total }} 份候选，{{ pool_summary.above_consider }} 份达线，按已配置名额展示 {{ pool_summary.displayed }} 份。其余达线岗位仍保留在本机候选池。</p>
+    {% endif %}
+  {% for health in source_health or [] %}<div class="health {% if health.status in ['failed','degraded'] %}bad{% elif health.status!='ok' or not health.enabled %}wait{% endif %}"><strong>{{ health.label }}：</strong>{% if health.outcome %}{% if health.first_attempt %}首轮{{ health.first_attempt.status }}{% if health.first_attempt.status == "中断" and health.first_attempt.error %}（{{ health.first_attempt.error }}）{% endif %}。{% endif %}最终{{ health.outcome }}。{% if health.error and health.status != "ok" %}{{ health.error }}。{% endif %}{% elif health.status in ['failed','degraded'] %}数据源异常{% if health.error %}（{{ health.error }}）{% endif %}。{% elif health.status=='ok' %}{% if health.enabled %}数据源正常。{% else %}验证通过，尚未启用正式采集。{% endif %}{% else %}等待首次成功读取。{% endif %}{% if health.summary %}{{ health.summary }}。{% endif %}</div>{% endfor %}
+    {% set update_window = candidate_profile.max_job_update_age_days|default(30) if candidate_profile else 30 %}
+    <p class="hint" id="freshness-coverage">更新时间核验：{{ dated_jobs|length }}个取得平台更新时间，{{ visible_jobs|length - dated_jobs|length }}个未知。{% if update_window %}已知{{ update_window }}天及以上未更新的岗位已排除；未知岗位尚未完成{{ update_window }}天时效核验。{% endif %}</p>
+    <p class="hint">展示数量和分数线沿用求职档案设置。平台不影响评分。标记投递仅更新本机记录。</p>
+  </div>
+</dialog>
+
+<dialog id="profile" aria-label="求职档案">
+  {{ popup_head('求职档案') }}
+  <div class="dialog-body">
+    {% if candidate_profile and profile_complete %}
+    <dl class="info-list">
+      <div><dt>当前简历</dt><dd>{{ resume_name }}</dd></div>
+      <div><dt>意向城市</dt><dd>{{ candidate_profile.cities|join('、') }}</dd></div>
+      <div><dt>薪资条件</dt><dd>岗位月薪上限门槛：{% if candidate_profile.salary_upper_floor %}至少{{ candidate_profile.salary_upper_floor // 1000 }}K{% else %}不限{% endif %}</dd></div>
+      <div><dt>目标方向</dt><dd>{{ candidate_profile.target_roles|join('、') }}</dd></div>
+    </dl>
+    {% else %}<p>请在本机面板上传简历并设置目标岗位。</p>{% endif %}
+    <a class="button primary" href="{{ home }}/settings">编辑求职档案 {{ icon('next',15) }}</a>
+  </div>
+</dialog>
+
+{% if application_stats %}
+<dialog id="statistics" aria-label="投递统计">
+  {{ popup_head('投递统计') }}
+  <div class="dialog-body" id="application-stats">
+    <div class="stats-summary">
+      <div>今日已投递<strong data-stat-today>{{ application_stats.today }}</strong></div>
+      <div>累计已投递<strong data-stat-total>{{ application_stats.total }}</strong></div>
+      <div>复盘进度<strong data-stat-progress>{{ application_stats.review_progress }}/50</strong></div>
+    </div>
+    <h3>近 14 天投递记录</h3>
+    <div class="daily-chart" data-stat-daily>
+      {% for item in application_stats.daily %}<div class="daily-item" title="{{ item.date }} · {{ item.count }} 份">
+        <b>{{ item.count }}</b><div class="daily-track"><div class="daily-bar" style="height:{{ (item.count * 100 / application_stats.max_daily)|round|int if application_stats.max_daily else 0 }}%"></div></div><small>{{ item.label }}</small>
+      </div>{% endfor %}
+    </div>
+    <form class="manage" action="{{ home }}/applications" method="get"><input name="q" aria-label="搜索已投岗位" placeholder="公司、岗位、招聘者、话术或反馈"><button class="button primary">搜索已投岗位</button></form>
+    <div class="links"><a href="{{ home }}/applications">投递管理 / 填写反馈 {{ icon('next') }}</a><a href="{{ home }}/conversations">只读沟通中心 {{ icon('next') }}</a>
+      {% if application_stats.review_available %}<a href="{{ home }}/application-review">查看投递复盘 {{ icon('next') }}</a>{% else %}<p class="hint">满 50 份后开放分类复盘。</p>{% endif %}
+    </div>
+  </div>
+</dialog>
+{% endif %}
+
+<dialog id="tools" aria-label="更多工具">
+  {{ popup_head('更多工具') }}
+  <div class="dialog-body">
+    <div class="links">
+      <a href="{{ home }}/applications">投递管理 {{ icon('next') }}</a>
+      <a href="{{ home }}/conversations">沟通中心 {{ icon('next') }}</a>
+      <a href="{{ home }}/application-review">投递复盘 {{ icon('next') }}</a>
+      {% if latest_skill_gap_report %}<a href="{{ home }}/skill-gaps">查看最新能力差距报告 {{ icon('next') }}</a>{% endif %}
+      <form action="{{ home }}/api/reports/skill-gaps" method="post"><button>生成能力差距报告 {{ icon('next') }}</button></form>
+      <a href="{{ home }}/api/backup">下载历史备份 {{ icon('next') }}</a>
+    </div>
+    <details><summary>恢复备份 {{ icon('down') }}</summary>
+      <form id="restore" action="{{ home }}/api/backup/restore" method="post" enctype="multipart/form-data"><input type="file" name="file" accept=".json" required><button class="button">恢复备份</button></form>
+      <p class="hint">备份不包含简历原文。</p>
+    </details>
+  </div>
+</dialog>

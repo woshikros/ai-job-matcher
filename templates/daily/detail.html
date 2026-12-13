@@ -1,0 +1,114 @@
+{% set source = job.source or 'liepin' %}
+{% set job_threshold = job.priority_threshold or (82 if job.score_version|default('v2') == 'v3' else 70) %}
+{% set cautious = job.is_supplemental or job.eligibility_verdict in ['flag','review','cautious'] %}
+<article class="reader" id="job-{{ idx }}" data-index="{{ idx }}" {% if job.is_excluded %}data-out{% endif %} {% if idx %}hidden{% endif %}>
+  <header class="job-head">
+    <div class="job-heading">
+      <div class="employer">{{ platform_logo(source) }}<strong>{{ job.company or '公司待确认' }}</strong><i></i>{{ labels.get(source,source) }}
+        {% if job.is_new %}<span class="fresh">当日新增</span>{% endif %}
+      </div>
+      <h2>{{ job.name }}</h2>
+      <div class="conditions">
+        <strong class="pay">{{ (job.salary or '薪资待确认')|replace('k','K') }}</strong>
+        {% if job.location %}<span>{{ icon('pin',16) }}{{ job.location }}</span>{% endif %}
+        {% if job.work_years %}<span>{{ icon('case',16) }}{{ job.work_years }}</span>{% endif %}
+        {% if job.education %}<span>{{ icon('cap',17) }}{{ job.education }}</span>{% endif %}
+      </div>
+    </div>
+    {% if not job.is_excluded %}
+    <div class="meter" aria-label="匹配分 {{ job.score }} 分">
+      <svg viewBox="0 0 92 92" aria-hidden="true"><circle cx="46" cy="46" r="41"/><circle class="arc" cx="46" cy="46" r="41" pathLength="100" stroke-dasharray="{{ job.score|int }} 100"/></svg>
+      <strong>{{ job.score }}</strong><span>匹配分</span>
+    </div>
+    {% endif %}
+  </header>
+  {% if job.is_excluded %}
+    <div class="excluded-info">
+      <h3>{{ icon('info') }} 排除原因</h3>
+      {% if job.availability_status=='unavailable' %}<p>{{ job.availability_reason }}</p>{% endif %}
+      {% for reason in job.eligibility_reasons or [] %}<p>{{ reason }}</p>{% else %}<p>{{ job.verdict or '未记录具体原因' }}</p>{% endfor %}
+      {{ job_link(job) }}
+    </div>
+  {% else %}
+    <div class="reading-tabs" role="tablist" aria-label="岗位内容">
+      {% for key,text in [('match','匹配解读'),('jd','完整 JD'),('greeting','招呼语'),('info','职位信息')] %}
+      <button id="tab-{{ idx }}-{{ key }}" role="tab" data-tab="{{ key }}" aria-selected="{{ 'true' if loop.first else 'false' }}" aria-controls="panel-{{ idx }}-{{ key }}">{{ text }}{% if key=='greeting' and job.greeting %}<i class="dot"></i>{% endif %}</button>
+      {% endfor %}
+    </div>
+    <div id="panel-{{ idx }}-match" class="reading-panel" data-panel="match" role="tabpanel" aria-labelledby="tab-{{ idx }}-match">
+      <section class="verdict">
+        <div class="verdict-title"><h3>{{ icon('spark',19) }}匹配分析</h3>
+          <span class="eligibility {{ 'caution' if cautious else '' }}">{{ '硬性条件需确认' if cautious else '硬性条件符合' }}</span>
+        </div>
+        <p>{{ job.verdict or '暂无匹配分析' }}</p>
+      </section>
+      {% for warning in job.content_warnings or [] %}<p class="notice">安全提示：{{ warning }}</p>{% endfor %}
+      {% if job.matched %}<section class="signals"><h3>{{ icon('done') }}匹配优势</h3>
+        <div class="tags">{% for item in job.matched %}<span>{{ item }}</span>{% endfor %}</div>
+      </section>{% endif %}
+      {% if job.gaps or job.hard_knockouts or job.salary_unknown %}
+      <section class="signals risks"><h3>{{ icon('flag') }}需要核实</h3>
+        <div class="tags">{% if job.salary_unknown %}<span>薪资待确认</span>{% endif %}
+        {% for item in ((job.gaps or [])|list + (job.hard_knockouts or [])|list)|unique %}{% if item %}<span>{{ item }}</span>{% endif %}{% endfor %}</div>
+      </section>{% endif %}
+      {% if job.score_breakdown %}
+      <details class="breakdown">
+        <summary>{{ icon('chart',16) }}查看评分依据{% if job.score_version %} <small>{{ job.score_version }}</small>{% endif %}{{ icon('down',16) }}</summary>
+        <dl>{% for label,value in job.score_breakdown.items() %}<div><dt>{{ label }}</dt><dd>{{ value }} 分</dd></div>{% endfor %}</dl>
+        {% if (job.score_breakdown.values()|sum) != job.score %}<p class="hint">分项合计 {{ job.score_breakdown.values()|sum }} 分，综合复核后为 {{ job.score }} 分。</p>{% endif %}
+      </details>
+      {% endif %}
+      {% if job.duplicate_group %}<div class="hint duplicate">跨平台重复 {% for site in job.duplicate_sources or [] %}{{ platform_logo(site) }} {{ labels.get(site,site) }}{% endfor %}</div>{% endif %}
+    </div>
+    <section id="panel-{{ idx }}-greeting" class="reading-panel" data-panel="greeting" role="tabpanel" aria-labelledby="tab-{{ idx }}-greeting" hidden>
+      <div data-greeting-box data-job-id="{{ job.job_id }}" data-fingerprint="{{ job.fingerprint }}" data-low-score="{{ 1 if job.score < job_threshold else 0 }}">
+        {% if job.greeting %}
+        <div class="greeting">
+          <div class="greeting-title"><h3>{{ '本地备用招呼语' if job.score < job_threshold else '建议招呼语' }} <small>{{ job.greeting|length }} 字</small></h3>
+            <button class="copy" data-copy="{{ job.greeting }}">{{ icon('copy',15) }}复制</button>
+            {% if job.score < job_threshold and live %}<button class="copy" data-greeting-regenerate>重新生成</button>{% endif %}
+          </div>
+          <p data-greeting-text><strong>{{ job.greeting[:20] }}</strong>{{ job.greeting[20:] }}</p>
+          {% if (job.greeting_strategy or '').startswith('codex_') %}<p class="hint">已对照岗位全文和求职档案定制</p>
+          {% elif job.greeting_template_id %}<p class="hint">本地备用模板 {{ job.greeting_template_id }} · {{ job.greeting_match_reason }}</p>{% endif %}
+        </div>
+        {% elif job.score < job_threshold %}
+          <p>谨慎候选需先确认岗位要求。</p>
+          {% if live %}<button class="button" data-greeting-generate>{{ icon('spark') }}生成本地备用招呼语</button>
+          {% else %}<a class="button" href="{{ home }}/?date={{ selected_day }}#job-{{ idx }}">在本机面板生成备用招呼语</a>{% endif %}
+        {% else %}<p>本期未记录招呼语</p>{% endif %}
+      </div>
+    </section>
+    <section id="panel-{{ idx }}-info" class="reading-panel" data-panel="info" role="tabpanel" aria-labelledby="tab-{{ idx }}-info" hidden>
+      <dl class="info-list">
+        <div><dt>招聘者</dt><dd>{% if live %}<select aria-label="招聘者类型" data-recruiter-select data-job-id="{{ job.job_id }}" data-fingerprint="{{ job.fingerprint }}">
+          {% for value,label in [('employer','企业招聘方'),('headhunter','猎头'),('unknown','待确认')] %}<option value="{{ value }}" {% if (job.recruiter_type or 'unknown')==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>{% else %}{{ {'employer':'企业招聘方','headhunter':'猎头'}.get(job.recruiter_type,'待确认') }}{% endif %}
+        {{ job.recruiter_name or '' }} {{ job.recruiter_title or '' }}
+        {% if job.recruiter_evidence %}<p class="hint">判断依据：{{ job.recruiter_evidence }}</p>{% endif %}</dd></div>
+        {% if job.industry %}<div><dt>所属行业</dt><dd>{{ job.industry }}</dd></div>{% endif %}
+        <div><dt>更新时间</dt><dd>{% if job.published_at %}平台更新 {{ job.published_at }}{% else %}平台更新时间未知{% endif %}</dd></div>
+        {% if job.first_seen or job.seen_count %}<div><dt>收录记录</dt><dd>{% if job.first_seen %}本机首次收录 {{ job.first_seen }}{% endif %}{% if job.seen_count %} · 本机检出 {{ job.seen_count }} 个工作日{% endif %}</dd></div>{% endif %}
+        <div><dt>截止日期</dt><dd>{{ job.deadline or '截止日期待确认' }}{% if job.posting_status=='closing_soon' %} · 即将截止{% endif %}</dd></div>
+      </dl>
+    </section>
+  {% endif %}
+  <section id="panel-{{ idx }}-jd" class="reading-panel" {% if not job.is_excluded %}data-panel="jd" role="tabpanel" aria-labelledby="tab-{{ idx }}-jd" hidden{% endif %}><div class="jd">{{ job.detail }}</div></section>
+  {% if not job.is_excluded %}
+    <div class="dates">
+      <span>{{ icon('clock',15) }}{{ '平台更新 ' ~ job.published_at if job.published_at else '平台更新时间未知' }}</span>
+      {% if job.deadline %}<span class="{{ 'caution' if job.posting_status=='closing_soon' else '' }}">截止 {{ job.deadline }}</span>{% endif %}
+    </div>
+    <footer class="actions" data-job-id="{{ job.job_id }}" data-source="{{ source }}" data-fingerprint="{{ job.fingerprint }}">
+      {% if live %}
+        <span data-status-label>{{ status_names.get(job.status,'未处理') }}</span>
+        <button data-status-action="pending" {% if job.status not in ['applied','dismissed'] %}hidden{% endif %}>撤销状态</button>
+        <button data-status-action="dismissed" {% if job.status=='dismissed' %}hidden{% endif %}>不考虑</button>
+        <button class="button" data-status-action="applied" title="只更新本机记录" {% if job.status=='applied' %}hidden{% endif %}>{{ icon('check',16) }}标记已投递</button>
+      {% else %}
+        <a href="{{ home }}/?date={{ selected_day }}#job-{{ idx }}">在本机面板处理</a>
+      {% endif %}
+      {{ job_link(job) }}
+    </footer>
+  {% endif %}
+</article>

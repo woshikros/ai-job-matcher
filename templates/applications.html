@@ -1,10 +1,127 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>投递管理</title><style>
-:root{--bg:#f4f6fa;--text:#172033;--muted:#667085;--blue:#2457d6;--green:#087a55;--red:#b42318}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 system-ui,"Microsoft YaHei",sans-serif}main{max-width:1160px;margin:auto;padding:28px 18px 70px}.hero{background:linear-gradient(135deg,#142654,#2457d6);color:#fff;padding:24px;border-radius:17px}.hero h1{margin:0}.nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.nav a{color:#fff;text-decoration:none;border:1px solid #ffffff66;border-radius:8px;padding:7px 10px}.nav .active{background:#fff;color:var(--blue);font-weight:800}.filters,.record,.summary,.pending{background:#fff;border:1px solid #e3e8f0;border-radius:12px;padding:15px;margin:13px 0}.summary{display:flex;gap:20px;flex-wrap:wrap}.summary strong{font-size:22px;color:var(--blue)}.filters{display:flex;flex-wrap:wrap;gap:8px}.filters input,.filters select,.filters button,textarea{padding:8px;border:1px solid #ccd4e0;border-radius:7px}.filters input[name=q]{flex:1;min-width:250px}.filters button,.save,.btn{background:var(--blue);color:#fff;border:0;padding:8px 12px;border-radius:7px;text-decoration:none;cursor:pointer}.pending-item{background:#f8faff;padding:10px;border-radius:8px;margin:8px 0}.pending-actions,.feedback-buttons,.tags{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}.pending-actions button,.feedback-buttons button{border:1px solid #ccd4e0;background:#fff;padding:7px 9px;border-radius:7px}.top{display:flex;justify-content:space-between;gap:10px}.title{font-size:19px;font-weight:800}.company{color:var(--blue)}.muted{color:var(--muted);font-size:13px}.tag{background:#eef2f8;padding:3px 8px;border-radius:12px}.feedback-panel{padding:12px;background:#f8faff;border-radius:9px}.feedback-buttons button.active{background:#e8f6f0;color:var(--green)}.reasons label{display:inline-block;margin:3px 9px 3px 0}textarea{width:100%;min-height:62px;margin-top:7px}.greeting{background:#fff8e5;padding:10px;border-radius:8px;white-space:pre-wrap}.saved{color:var(--green);margin-left:8px}@media(max-width:650px){.top{display:block}.filters input[name=q]{min-width:100%}}
-</style></head><body><main><section class="hero"><h1>投递管理 / 填写反馈</h1><div>搜索过往岗位，记录真实反馈。</div><nav class="nav"><a href="/conversations">沟通中心</a><a class="active" href="/applications">投递管理 / 填写反馈</a><a href="/application-review">投递复盘</a><a href="/">岗位面板</a></nav></section>
-<section class="summary"><span>累计 <strong>{{ statistics.total }}</strong> 份</span><span>待更新 <strong data-pending-count>{{ pending_feedback.total }}</strong> 条</span><span class="muted">投递满3天仍未填写反馈的记录。</span></section>
-{% if pending_feedback.total %}<section class="pending"><h2>待更新反馈</h2><a href="/applications?feedback=unknown&sort=pending">查看全部{{ pending_feedback.total }}条</a>{% for item in pending_feedback.records %}<div class="pending-item" data-pending data-job-id="{{ item.job_id }}"><strong>{{ item.company }} · {{ item.job_name }}</strong><div class="muted">投递于{{ item.applied_at[:10] }}</div><textarea data-pending-note placeholder="HR原话或说明"></textarea><div class="pending-actions">{% for value in ['read_no_reply','resume_requested_stalled','communicating','interview'] %}<button type="button" data-pending-outcome="{{ value }}">{{ feedback_outcomes[value] }}</button>{% endfor %}</div><details><summary>明确不合适</summary>{% for reason in rejection_reasons %}<label><input type="checkbox" data-pending-reason value="{{ reason }}">{{ reason }}</label>{% endfor %}<button type="button" data-pending-reject>保存</button></details></div>{% endfor %}</section>{% endif %}
-<form class="filters" method="get"><input name="q" value="{{ q }}" placeholder="公司、岗位、招聘者、话术或HR原话"><select name="source"><option value="all">全部平台</option><option value="liepin" {% if source_filter=='liepin' %}selected{% endif %}>猎聘</option><option value="zhilian" {% if source_filter=='zhilian' %}selected{% endif %}>智联</option></select><select name="recruiter_type"><option value="all">全部招聘者</option><option value="employer" {% if recruiter_filter=='employer' %}selected{% endif %}>企业招聘方</option><option value="headhunter" {% if recruiter_filter=='headhunter' %}selected{% endif %}>猎头</option><option value="unknown" {% if recruiter_filter=='unknown' %}selected{% endif %}>待确认</option></select><select name="feedback"><option value="all">全部反馈</option>{% for value,label in feedback_outcomes.items() %}<option value="{{ value }}" {% if feedback_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><select name="rejection_reason"><option value="all">全部不合适原因</option>{% for reason in rejection_reasons %}<option value="{{ reason }}" {% if rejection_reason_filter==reason %}selected{% endif %}>{{ reason }}</option>{% endfor %}</select><select name="role"><option value="all">全部岗位类型</option>{% for item in role_options %}<option value="{{ item }}" {% if role_filter==item %}selected{% endif %}>{{ item }}</option>{% endfor %}</select><input type="date" name="date_from" value="{{ date_from }}"><input type="date" name="date_to" value="{{ date_to }}"><select name="sort"><option value="newest">最新优先</option><option value="oldest" {% if sort_filter=='oldest' %}selected{% endif %}>最早优先</option><option value="pending" {% if sort_filter=='pending' %}selected{% endif %}>待更新优先</option></select><button>搜索</button></form>
-{% if not records %}<div class="record">没有找到符合条件的记录。</div>{% endif %}{% for item in records %}<article class="record" data-record data-job-id="{{ item.job_id }}"><div class="top"><div><div class="title">{{ item.job_name }}</div><div class="company">{{ item.company }}</div></div><div>投递于{{ item.applied_at[:10] }}</div></div><div class="tags"><span class="tag">{{ source_labels.get(item.source,item.source) }}</span><span class="tag">{{ item.role_family }}</span><span class="tag">{{ item.score }}分</span><span class="tag">{{ {'employer':'企业招聘方','headhunter':'猎头','unknown':'待确认'}.get(item.recruiter_type,'待确认') }}</span></div><div class="feedback-panel"><strong>当前反馈：<span data-feedback-label>{{ feedback_outcomes.get(item.feedback_outcome,'未更新') }}</span></strong><div class="feedback-buttons">{% for value,label in feedback_outcomes.items() %}<button type="button" data-outcome="{{ value }}" class="{% if item.feedback_outcome==value %}active{% endif %}">{{ label }}</button>{% endfor %}</div><div class="reasons">{% for reason in rejection_reasons %}<label><input type="checkbox" data-reason value="{{ reason }}" {% if reason in item.rejection_reasons %}checked{% endif %}>{{ reason }}</label>{% endfor %}</div><textarea data-feedback-note placeholder="HR原话或说明">{{ item.feedback_note }}</textarea><button type="button" class="save" data-save-feedback>保存反馈</button><span class="saved" data-saved></span></div><details><summary>实际话术和个人备注</summary><textarea data-greeting>{{ item.greeting_text }}</textarea><textarea data-note>{{ item.note }}</textarea><button type="button" class="save" data-save-record>保存</button></details>{% if item.greeting_text %}<div class="greeting">{{ item.greeting_text }}</div>{% endif %}{% if item.job_url %}<a class="btn" target="_blank" rel="noopener" href="{{ item.job_url }}">打开岗位</a>{% endif %}</article>{% endfor %}
-</main><script>
-async function update(box,payload){var r=await fetch('/api/applications/'+encodeURIComponent(box.dataset.jobId),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)}),j=await r.json();if(!r.ok)throw new Error(j.error||'保存失败');return j}function checked(box,selector){return Array.from(box.querySelectorAll(selector+':checked')).map(x=>x.value)}async function saveFeedback(box,outcome){var reasons=outcome==='rejected'?checked(box,'[data-reason]'):[];if(outcome==='rejected'&&!reasons.length)throw new Error('请选择至少一个原因');var j=await update(box,{feedback_outcome:outcome,rejection_reasons:reasons,feedback_note:box.querySelector('[data-feedback-note]').value});box.querySelector('[data-feedback-label]').textContent={{ feedback_outcomes|tojson }}[outcome];box.querySelectorAll('[data-outcome]').forEach(x=>x.classList.toggle('active',x.dataset.outcome===outcome));box.querySelector('[data-saved]').textContent='已保存';document.querySelector('[data-pending-count]').textContent=j.pending_feedback.total}document.addEventListener('click',async e=>{var b=e.target.closest('[data-pending-outcome],[data-pending-reject]');if(b){var box=b.closest('[data-pending]'),outcome=b.dataset.pendingOutcome||'rejected',reasons=outcome==='rejected'?checked(box,'[data-pending-reason]'):[];if(outcome==='rejected'&&!reasons.length)return alert('请选择至少一个原因');try{await update(box,{feedback_outcome:outcome,rejection_reasons:reasons,feedback_note:box.querySelector('[data-pending-note]').value});box.remove()}catch(x){alert(x.message)}return}b=e.target.closest('[data-outcome]');if(b){try{await saveFeedback(b.closest('[data-record]'),b.dataset.outcome)}catch(x){alert(x.message)}return}b=e.target.closest('[data-save-feedback]');if(b){var box=b.closest('[data-record]'),active=box.querySelector('[data-outcome].active');try{await saveFeedback(box,active?active.dataset.outcome:'unknown')}catch(x){alert(x.message)}return}b=e.target.closest('[data-save-record]');if(b){var box=b.closest('[data-record]');try{await update(box,{greeting_text:box.querySelector('[data-greeting]').value,note:box.querySelector('[data-note]').value});box.querySelector('[data-saved]').textContent='已保存'}catch(x){alert(x.message)}}});
-</script></body></html>
+{% extends 'daily/section.html' %}
+{% set current='applications' %}
+{% set heading='投递管理' %}
+{% from 'daily/components.html' import reason_options with context %}
+{% block metrics %}
+<span><b>{{ statistics.total }}</b> 累计投递</span>
+<span><b>{{ statistics.today|default(0) }}</b> 今日投递</span>
+<span><b data-pending-count>{{ pending_feedback.total }}</b> 待更新</span>
+{% endblock %}
+{% block cover_action %}
+<button type="button" class="coverage-open" data-open="pending-queue" {% if not pending_feedback.total %}hidden{% endif %}>
+  <i class="dot amber"></i>处理待更新反馈 {{ icon('next',15) }}
+</button>
+{% endblock %}
+{% block content %}
+<div class="toolbar">
+  <h2>投递记录 <span class="badge">{{ records|length }}</span></h2>
+  <form class="filters application-filters" method="get" id="record-filter">
+    {{ search_box('搜索公司、岗位、招聘者、话术或反馈') }}
+    {{ source_select() }}
+    <select name="feedback" aria-label="反馈状态">
+      <option value="all">全部反馈</option>
+      {% for value,label in feedback_outcomes.items() %}<option value="{{ value }}" {% if feedback_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    <select name="sort" aria-label="排序方式">
+      {% for value,label in [('newest','最新投递优先'),('oldest','最早投递优先'),('pending','待更新优先')] %}
+      <option value="{{ value }}" {% if sort_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select>
+    {% set extra = (recruiter_filter!='all')|int + (rejection_reason_filter!='all')|int + (role_filter!='all')|int + (date_from|length>0)|int + (date_to|length>0)|int %}
+    <button type="button" class="button" data-open="advanced">{{ icon('filter',16) }}筛选{% if extra %}<span class="badge">{{ extra }}</span>{% endif %}</button>
+    <button class="button primary">搜索</button>
+  </form>
+</div>
+<dialog id="advanced" aria-label="更多筛选">
+  {{ close_bar('更多筛选') }}
+  <div class="dialog-body form-grid">
+    <label class="field">招聘者类型
+      <select name="recruiter_type" form="record-filter">
+        {% for value,label in [('all','全部招聘者'),('employer','企业招聘方'),('headhunter','猎头'),('unknown','待确认')] %}<option value="{{ value }}" {% if recruiter_filter==value %}selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label class="field">岗位类型<select name="role" form="record-filter">
+      <option value="all">全部岗位类型</option>
+      {% for item in role_options %}<option value="{{ item }}" {% if role_filter==item %}selected{% endif %}>{{ item }}</option>{% endfor %}
+    </select></label>
+    <label class="field span-all">不合适原因<select name="rejection_reason" form="record-filter">
+      <option value="all">全部不合适原因</option>
+      {% for reason in rejection_reasons %}<option value="{{ reason }}" {% if rejection_reason_filter==reason %}selected{% endif %}>{{ reason }}</option>{% endfor %}
+    </select></label>
+    <label class="field">投递起始日<input form="record-filter" type="date" name="date_from" value="{{ date_from }}"></label>
+    <label class="field">投递截止日<input form="record-filter" type="date" name="date_to" value="{{ date_to }}"></label>
+    <div class="dialog-foot span-all"><a href="/applications">重置筛选</a><button class="button primary" form="record-filter">应用筛选</button></div>
+  </div>
+</dialog>
+<dialog id="pending-queue" aria-label="待更新反馈">
+  {{ close_bar('待更新反馈') }}
+  <div class="dialog-body">
+    <div class="split-title"><span>共 <strong data-pending-count>{{ pending_feedback.total }}</strong> 份待更新</span>
+      <a class="text-button" href="/applications?feedback=unknown&amp;sort=pending&amp;date_to={{ pending_feedback.cutoff }}">查看全部 {{ icon('next',15) }}</a>
+    </div>
+    <p class="hint queue-summary">投递满 3 个自然日后仍未更新的记录进入这里，优先列出最早的 8 份。</p>
+    {% for item in pending_feedback.records %}
+      <section class="queue-card" data-pending-card data-job-id="{{ item.job_id }}">
+        <div class="queue-title"><h3>{{ item.company }} · {{ item.job_name }}</h3><small class="muted">{{ item.applied_at[:10] }} {{ item.recruiter_name or '' }}</small></div>
+        <input type="text" aria-label="反馈说明" data-pending-note value="{{ item.feedback_note or '' }}" placeholder="可选，填写 HR 原话或简短说明">
+        <div class="quick-actions">
+          {% for value in ['read_no_reply','resume_requested_stalled','communicating','interview'] %}
+          <button type="button" data-pending-outcome="{{ value }}">{{ feedback_outcomes[value] }}</button>
+          {% endfor %}
+        </div>
+        <details class="reasons"><summary>明确不合适 {{ icon('down',15) }}</summary>
+          {{ reason_options(item,true) }}
+          <button type="button" class="button primary" data-pending-reject>保存“不合适”反馈</button>
+        </details>
+      </section>
+    {% endfor %}
+    <div class="empty" data-queue-empty {% if pending_feedback.records %}hidden{% endif %}>本页待更新记录已处理完。<a href="/applications?feedback=unknown&amp;sort=pending&amp;date_to={{ pending_feedback.cutoff }}">检查剩余记录</a></div>
+  </div>
+</dialog>
+{% if records %}
+<div class="workspace">
+  <aside class="list-pane" data-app-list aria-label="投递记录">
+    {% for item in records %}
+    <button class="row" data-select-record aria-current="{{ 'true' if loop.first else 'false' }}" aria-controls="application-{{ loop.index }}">
+      <span class="row-top">
+        <span class="row-company">{{ platform(item.source) }}<span>{{ item.company }}</span></span>
+        <span class="badge" data-state="{{ item.feedback_outcome }}" data-record-status data-job-id="{{ item.job_id }}">{{ feedback_outcomes.get(item.feedback_outcome,'未更新') }}</span>
+      </span>
+      <span class="row-title">{{ item.job_name }}</span>
+      <span class="row-bottom"><time>{{ item.applied_at[:10] }}</time><span>{{ item.role_family }}</span><strong>{{ item.score }} 分</strong></span>
+    </button>
+    {% endfor %}
+  </aside>
+  <div class="application-body">
+    <button class="mobile-back" data-back>{{ icon('back') }}返回投递记录</button>
+    {% for item in records %}
+    <article class="panel application-detail" data-record data-job-id="{{ item.job_id }}" id="application-{{ loop.index }}" {% if not loop.first %}hidden{% endif %}>
+      <header class="job-head">
+        <div class="job-heading">
+          <div class="employer">{{ platform(item.source) }}<strong>{{ item.company }}</strong><i></i>{{ source_labels.get(item.source,item.source) }}</div>
+          <h2>{{ item.job_name }}</h2>
+          <div class="byline"><span>{{ icon('calendar',15) }}{{ item.applied_at[:10] }} 投递</span><span>{{ item.role_family }}</span><span>{{ item.score }} 分</span></div>
+        </div>
+        {% if item.job_url and item.job_url.startswith(('https://','http://')) %}<a class="button external" target="_blank" rel="noopener noreferrer" href="{{ item.job_url }}">打开岗位详情 {{ icon('arrow',15) }}</a>{% endif %}
+      </header>
+      <div class="record-meta">
+        <span>{{ icon('profile',16) }}{{ {'employer':'企业招聘方','headhunter':'猎头','unknown':'待确认'}.get(item.recruiter_type,'待确认') }}{% if item.recruiter_name %} · {{ item.recruiter_name }}{% endif %}</span>
+        <span>{{ icon('book',16) }}{{ {'direct_custom':'定制话术','headhunter_metrics':'猎头硬指标话术','not_recorded':'话术未记录','codex_custom':'逐岗定制','codex_headhunter':'猎头定制'}.get(item.greeting_strategy,item.greeting_strategy) }}</span>
+      </div>
+      {{ feedback(item) }}
+      <div class="rule"></div>
+      <details class="edit">
+        <summary>实际投递话术与个人备注 {{ icon('down',16) }}</summary>
+        <label class="field">实际使用的话术<textarea data-greeting rows="4">{{ item.greeting_text or '' }}</textarea></label>
+        <label class="field">个人备注<textarea data-note rows="3">{{ item.note or '' }}</textarea></label>
+        <button class="button primary" data-save-record>保存话术和备注</button>
+      </details>
+      <p class="actual-greeting {% if not item.greeting_text %}missing-text{% endif %}" data-actual-greeting>{{ item.greeting_text or '投递时未记录话术。' }}</p>
+    </article>
+    {% endfor %}
+  </div>
+</div>
+{% else %}
+<section class="panel"><div class="empty">{{ icon('case',32) }}没有找到符合条件的投递记录。<a class="button" href="/applications">清除筛选</a></div></section>
+{% endif %}
+{% endblock %}
+{% block script %}{% include 'daily/applications.js' %}{% endblock %}
